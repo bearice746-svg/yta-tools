@@ -1,0 +1,8 @@
+# private notes & backups, not pushed to GitHub
+local/
+*.zip
+*.crx
+*.pem
+Thumbs.db
+desktop.ini
+.DS_Store

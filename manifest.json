@@ -1,0 +1,75 @@
+{
+  "manifest_version": 3,
+  "name": "YTA Tools",
+  "version": "1.1.0",
+  "description": "YouTube research tools: 1-click thumbnails, frames, info + tags, transcripts, bulk download, outlier badges, feed and title tests.",
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "YTA Tools"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "downloads",
+    "storage",
+    "unlimitedStorage",
+    "contextMenus",
+    "activeTab",
+    "alarms",
+    "notifications",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://i.ytimg.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "thumb": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "Download the thumbnail of the open video"
+    },
+    "frame": {
+      "suggested_key": {
+        "default": "Alt+Shift+G"
+      },
+      "description": "Save the current video frame (PNG)"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+Y"
+      }
+    }
+  }
+}

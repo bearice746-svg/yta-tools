@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>YTA Studio</title>
+  <link rel="icon" href="icons/48.png">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="logo">YTA</span> Studio</div>
+    <nav>
+      <button data-tab="feed">🧪 Feed test</button>
+      <button data-tab="title">🔤 Title check</button>
+      <button data-tab="monitor">📡 Channel monitor <span id="unseen" class="pill" hidden></span></button>
+    </nav>
+  </header>
+
+  <!-- ================= FEED TEST ================= -->
+  <main id="tab-feed" class="tab">
+    <p class="lead">Place your own thumbnail + title on the YouTube home page, search results, suggestions, or Shorts shelf, among competing videos. 9:16 images go to the Shorts shelf automatically. Clicking a test card opens nothing, and it plays no preview.</p>
+
+    <div id="variants" class="variants"></div>
+    <button id="addVariant" class="ghost">+ Add variant (max. 5)</button>
+
+    <section class="card">
+      <h3>Show as channel</h3>
+      <div class="row">
+        <label>Channel name <input id="mChannel" placeholder="e.g. Comic Incursion"></label>
+        <label>Avatar <input id="mAvatarFile" type="file" accept="image/*"></label>
+        <img id="mAvatar" class="avatar" alt="">
+        <button id="mAvatarClear" class="ghost small">remove avatar</button>
+      </div>
+      <div class="row">
+        <label>Views text (optional) <input id="mViews" placeholder="e.g. 12K views"></label>
+        <label>Position in feed <input id="mSlots" placeholder="2, 6, 10"></label>
+      </div>
+      <p class="hint">Position = card order from the top left. Variant A takes the first position, B the second, and so on. Leave name/avatar/views empty to keep those of the video being covered.</p>
+    </section>
+
+    <section class="card actions">
+      <label class="switch"><input type="checkbox" id="mEnabled"> <b>Test on</b></label>
+      <label class="switch"><input type="checkbox" id="mMark"> Mark test cards (yellow outline)</label>
+      <span class="grow"></span>
+      <input id="mQuery" placeholder="competitor keyword, e.g. marvel explained">
+      <button id="openSearch">Open search</button>
+      <button id="openHome">Open home page</button>
+    </section>
+    <div id="feedStatus" class="status"></div>
+  </main>
+
+  <!-- ================= TITLE CHECK ================= -->
+  <main id="tab-title" class="tab" hidden>
+    <p class="lead">One title per line (max. 5) to compare. The preview uses YouTube's font and sizes (approximate, YouTube may differ slightly), with your thumbnails from the Feed test tab if there are any.</p>
+    <div class="row">
+      <textarea id="titles" rows="4" placeholder="Title A&#10;Title B"></textarea>
+      <div class="col">
+        <button id="fromVariants" class="ghost">Use titles from variants</button>
+        <label class="switch"><input type="checkbox" id="dark" checked> Dark mode</label>
+      </div>
+    </div>
+    <div id="titleResults"></div>
+  </main>
+
+  <!-- ================= CHANNEL MONITOR ================= -->
+  <main id="tab-monitor" class="tab" hidden>
+    <p class="lead">Checks the latest uploads of your reference channels through YouTube RSS (no API key). New videos whose views reach the threshold × the median of similar uploads (Shorts vs Shorts, videos vs videos) appear here and as notifications.</p>
+
+    <section class="card">
+      <h3>Add channels</h3>
+      <div class="row">
+        <textarea id="addInputs" rows="2" placeholder="@handle, channel link, or video link. One per line."></textarea>
+        <button id="addBtn">Add</button>
+      </div>
+      <div id="addStatus" class="status"></div>
+    </section>
+
+    <section class="card actions">
+      <label>Threshold <input id="monThreshold" type="number" min="1" step="0.5" class="num"> × median</label>
+      <label>Video age ≤ <input id="monHours" type="number" min="6" step="6" class="num"> hours</label>
+      <label>Check every <input id="monInterval" type="number" min="15" step="15" class="num"> minutes</label>
+      <label class="switch"><input type="checkbox" id="monNotify"> Notifications</label>
+      <span class="grow"></span>
+      <span id="lastCheck" class="hint"></span>
+      <button id="runBtn">Check now</button>
+    </section>
+
+    <h2>Outliers <button id="seenAll" class="ghost small">mark all as seen</button></h2>
+    <div id="hits" class="hits"></div>
+
+    <h2><span>Monitored channels (<span id="chCount">0</span>)</span></h2>
+    <div id="channels"></div>
+  </main>
+
+  <script src="studio.js"></script>
+</body>
+</html>

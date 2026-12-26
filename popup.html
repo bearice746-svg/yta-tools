@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><span class="logo">YTA</span> Tools</header>
+
+  <section id="video" hidden>
+    <img id="prev" alt="">
+    <div id="vtitle" class="muted">loading title...</div>
+    <div class="grid">
+      <button data-act="thumb">⬇ Thumbnail</button>
+      <button data-act="frame">📷 Frame</button>
+      <button data-act="info">📋 Info + tags</button>
+      <button data-act="ref">⭐ Copy ref</button>
+      <button data-act="tx">📝 Transcript</button>
+      <button data-act="watchch">📡 Monitor channel</button>
+    </div>
+    <input id="why" placeholder="Why is it interesting? (for Copy ref, optional)">
+  </section>
+
+  <section id="page" hidden>
+    <h2>This page</h2>
+    <p class="muted">Download every thumbnail loaded so far (scroll first to load more) + a <code>_list.csv</code> file.</p>
+    <button data-act="bulk" class="wide">⬇ Download all thumbnails on page</button>
+    <button data-act="watchch" class="wide" id="watchPage" hidden>📡 Monitor this channel</button>
+  </section>
+
+  <section id="studio">
+    <h2>Studio</h2>
+    <div class="grid3">
+      <button data-studio="feed">🧪 Feed test<small id="mockState"></small></button>
+      <button data-studio="title">🔤 Title check</button>
+      <button data-studio="monitor">📡 Monitor<small id="monState"></small></button>
+    </div>
+    <label class="chk"><input type="checkbox" id="mockOn"> Show test thumbnails in feed</label>
+  </section>
+
+  <section id="notyt" hidden>
+    <p class="muted">Open youtube.com to use these tools.</p>
+  </section>
+
+  <div id="status"></div>
+
+  <details>
+    <summary>Settings</summary>
+    <label class="row">Folder in Downloads <input id="folder" type="text"></label>
+    <label class="chk"><input type="checkbox" id="perChannel"> Subfolder per channel</label>
+    <label class="chk"><input type="checkbox" id="shortsPortrait"> Shorts: thumbnail 9:16 (360x640)</label>
+    <label class="chk"><input type="checkbox" id="hoverButton"> ⬇ button on every thumbnail</label>
+    <label class="chk"><input type="checkbox" id="toolbar"> Toolbar on video pages</label>
+    <label class="chk"><input type="checkbox" id="outlier"> Outlier badges on channel Videos/Shorts tabs</label>
+    <p class="muted small">Shortcuts: Alt+Shift+D thumbnail, Alt+Shift+G frame. Change them at chrome://extensions/shortcuts</p>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>
