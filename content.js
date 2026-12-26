@@ -511,7 +511,8 @@
   function paintMock(el, va, label) {
     const a = thumbAnchor(el);
     overlayImg(el, a?.querySelector('img'), va.img, 'thumb', va.format === '9:16' ? 'yta-r916' : 'yta-r169');
-    if (va.duration) setOn(el, a?.querySelector('.ytBadgeShapeText, badge-shape div, #text.ytd-thumbnail-overlay-time-status-renderer'), 'textContent', va.duration);
+    // Music videos have an icon div before the time, so look for the text element first.
+    if (va.duration && a) setOn(el, firstMatch(a, ['.ytBadgeShapeText', 'badge-shape div:not(.ytBadgeShapeIcon)', '#text.ytd-thumbnail-overlay-time-status-renderer']), 'textContent', va.duration);
     if (va.title) {
       // Priority order: deepest text element first, so YouTube's font styling still applies.
       const t = firstMatch(el, ['#video-title yt-formatted-string', 'yt-formatted-string#video-title',
