@@ -5,7 +5,8 @@ A browser extension for YouTube research: download thumbnails in one click, save
 Free, with no account, API key, or server. Everything runs in your own browser, and files are saved to your Downloads folder.
 
 ## Install
-For Chromium-based browsers: Chrome, Edge, Brave, Comet, Opera, and similar.
+
+### Chrome, Edge, Brave, Comet, Opera, and other Chromium browsers
 
 1. Download the ZIP from the [latest release](https://github.com/bearice746-svg/yta-tools/releases/latest) and extract it. (Or `git clone` this repo.)
 2. Open `chrome://extensions`.
@@ -15,7 +16,16 @@ For Chromium-based browsers: Chrome, Edge, Brave, Comet, Opera, and similar.
 
 To update: download the new version, overwrite the folder, then click ↻ on the extension's card.
 
-Firefox is not supported yet.
+### Firefox (temporary install)
+Needs Firefox 140 or newer on desktop. There is no Mozilla-signed version yet, so Firefox removes the extension when it restarts, and you have to load it again (steps 3–5).
+
+1. Download the source code (green **Code** button → **Download ZIP**) and extract it, or `git clone` this repo.
+2. With [Node.js](https://nodejs.org) installed, open a terminal in that folder and run `node build-firefox.js`.
+3. Open `about:debugging#/runtime/this-firefox` in Firefox.
+4. Click **Load Temporary Add-on** → select `manifest.json` inside `dist/firefox`.
+5. If a YouTube tab is already open, press F5 once.
+
+The ZIP on the releases page is for Chromium browsers and does not work in Firefox.
 
 ## Features
 | Feature | How | Result |
@@ -49,7 +59,7 @@ Details:
 - Checks only run while the browser is open.
 
 ## Settings
-Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ button, toolbar, badges. Shortcuts can be changed at `chrome://extensions/shortcuts`.
+Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ button, toolbar, badges. Shortcuts can be changed at `chrome://extensions/shortcuts` (Firefox: `about:addons` → gear icon → **Manage Extension Shortcuts**).
 
 ## Limitations
 - Outlier badges need YouTube's display language set to **English**.
@@ -72,7 +82,7 @@ Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ but
 | Access to `youtube.com`, `i.ytimg.com` | reading pages and thumbnail images |
 
 ## Files
-`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `fonts/` (Roboto, OFL license) · `icons/`
+`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `fonts/` (Roboto, OFL license) · `icons/`
 
 ## License
 MIT, see `LICENSE`. The Roboto font uses the SIL Open Font License 1.1 (`fonts/OFL.txt`).
