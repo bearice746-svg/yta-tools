@@ -8,7 +8,7 @@ Free, with no account, API key, or server. Everything runs in your own browser, 
 
 ### Chrome, Edge, Brave, Comet, Opera, and other Chromium browsers
 
-1. Download the ZIP from the [latest release](https://github.com/bearice746-svg/yta-tools/releases/latest) and extract it. (Or `git clone` this repo.)
+1. Download the `.zip` file (`yta-tools-v…`) from the [latest release](https://github.com/bearice746-svg/yta-tools/releases/latest) and extract it. (Or `git clone` this repo.)
 2. Open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** → select the extracted folder (the one containing `manifest.json`).
@@ -16,16 +16,17 @@ Free, with no account, API key, or server. Everything runs in your own browser, 
 
 To update: download the new version, overwrite the folder, then click ↻ on the extension's card.
 
-### Firefox (temporary install)
-Needs Firefox 140 or newer on desktop. There is no Mozilla-signed version yet, so Firefox removes the extension when it restarts, and you have to load it again (steps 3–5).
+### Firefox
+Needs Firefox 140 or newer on desktop. The file is signed by Mozilla, so it stays installed after a restart.
 
-1. Download the source code (green **Code** button → **Download ZIP**) and extract it, or `git clone` this repo.
-2. With [Node.js](https://nodejs.org) installed, open a terminal in that folder and run `node build-firefox.js`.
-3. Open `about:debugging#/runtime/this-firefox` in Firefox.
-4. Click **Load Temporary Add-on** → select `manifest.json` inside `dist/firefox`.
-5. If a YouTube tab is already open, press F5 once.
+1. Download the `.xpi` file from the [latest release](https://github.com/bearice746-svg/yta-tools/releases/latest). In Firefox, right-click the link → **Save Link As**.
+2. Open `about:addons`.
+3. Click the gear icon → **Install Add-on From File** → select the `.xpi` file, then confirm.
+4. If a YouTube tab is already open, press F5 once.
 
-The ZIP on the releases page is for Chromium browsers and does not work in Firefox.
+To update: download the new `.xpi` and install it the same way. Firefox does not update it automatically.
+
+To build it from source instead, run `node build-firefox.js` (needs [Node.js](https://nodejs.org)), then load `dist/firefox/manifest.json` as a temporary add-on from `about:debugging#/runtime/this-firefox`.
 
 ## Features
 | Feature | How | Result |
