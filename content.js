@@ -682,33 +682,42 @@
     const v = parseVideo(location.href);
     let bar = document.getElementById('yta-bar');
     if (!v || !S.toolbar) { bar?.remove(); return; }
-    if (bar) return;
-    bar = document.createElement('div');
-    bar.id = 'yta-bar';
-    bar.innerHTML = `
-      <span class="yta-logo" title="Hide/show">YTA</span>
-      <button data-act="thumb" title="Download the highest-resolution thumbnail (Alt+Shift+D)">⬇ Thumbnail</button>
-      <button data-act="frame" title="Save the current frame as PNG (Alt+Shift+G)">📷 Frame</button>
-      <button data-act="info" title="Copy title, tags, description, views (Markdown)">📋 Info</button>
-      <button data-act="tx" title="Get transcript: save .md + copy">📝 Transcript</button>
-      <button data-act="ref" title="Save to the Studio library + copy 'ref: link reason'">⭐ Ref</button>`;
-    if (sessionStorage.getItem('yta-bar-min') === '1') bar.classList.add('min');
-    bar.addEventListener('click', e => {
-      if (e.target.closest('.yta-logo')) {
-        bar.classList.toggle('min');
-        sessionStorage.setItem('yta-bar-min', bar.classList.contains('min') ? '1' : '0');
-        return;
-      }
-      const act = e.target.closest('button')?.dataset.act;
-      const cur = parseVideo(location.href);
-      if (!act || !cur) return;
-      if (act === 'thumb') doThumb(cur, e.target.closest('button'));
-      else if (act === 'frame') grabFrame();
-      else if (act === 'info') copyInfo();
-      else if (act === 'ref') refClick(e.target.closest('button'));
-      else if (act === 'tx') transcriptClick(e.target.closest('button'));
-    });
-    document.body.appendChild(bar);
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'yta-bar';
+      bar.innerHTML = `
+        <span class="yta-logo" title="Hide/show">YTA</span>
+        <button data-act="thumb" title="Download the highest-resolution thumbnail (Alt+Shift+D)">⬇ Thumbnail</button>
+        <button data-act="frame" title="Save the current frame as PNG (Alt+Shift+G)">📷 Frame</button>
+        <button data-act="info" title="Copy title, tags, description, views (Markdown)">📋 Info</button>
+        <button data-act="tx" title="Get transcript: save .md + copy">📝 Transcript</button>
+        <button data-act="ref" title="Save to the Studio library + copy 'ref: link reason'">⭐ Ref</button>`;
+      if (sessionStorage.getItem('yta-bar-min') === '1') bar.classList.add('min');
+      bar.addEventListener('click', e => {
+        if (e.target.closest('.yta-logo')) {
+          bar.classList.toggle('min');
+          sessionStorage.setItem('yta-bar-min', bar.classList.contains('min') ? '1' : '0');
+          return;
+        }
+        const act = e.target.closest('button')?.dataset.act;
+        const cur = parseVideo(location.href);
+        if (!act || !cur) return;
+        if (act === 'thumb') doThumb(cur, e.target.closest('button'));
+        else if (act === 'frame') grabFrame();
+        else if (act === 'info') copyInfo();
+        else if (act === 'ref') refClick(e.target.closest('button'));
+        else if (act === 'tx') transcriptClick(e.target.closest('button'));
+      });
+    }
+    // Dock it at the top of the right sidebar on a watch page; fall back to floating (Shorts, or page not ready yet).
+    const anchor = v.isShort ? null : document.querySelector('ytd-watch-flexy:not([hidden]) #secondary-inner');
+    if (anchor) {
+      bar.classList.add('docked');
+      if (anchor.firstElementChild !== bar) anchor.prepend(bar);
+    } else {
+      bar.classList.remove('docked');
+      if (bar.parentElement !== document.body) document.body.appendChild(bar);
+    }
   }
 
   // ---------- messages from background / popup ----------
@@ -739,6 +748,7 @@
   let lastHref = location.href;
   setInterval(() => {
     if (location.href !== lastHref) { lastHref = location.href; clearBadges(); refresh(); }
+    else ensureBar(); // keep the toolbar docked below the player as YouTube rebuilds the page
   }, 800);
   new MutationObserver(() => {
     if (MOCK?.enabled) { clearTimeout(mockTimer); mockTimer = setTimeout(applyMock, 400); }

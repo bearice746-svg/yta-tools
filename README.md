@@ -34,7 +34,7 @@ To build it from source instead, run `node build-firefox.js` (needs [Node.js](ht
 | Feature | How | Result |
 |---|---|---|
 | **1-click thumbnail** | Hover any thumbnail (home, search, channel, suggestions, Shorts) → ⬇ button in the top left corner | `Downloads/YTA/thumbnail/<channel>/<title> [id].jpg`, highest available resolution (1280x720 → SD → HQ) |
-| Thumbnail of the open video | Bottom-right toolbar, popup, **Alt+Shift+D**, or right-click a video link → "Download thumbnail (YTA)" | same |
+| Thumbnail of the open video | Toolbar beside the video, popup, **Alt+Shift+D**, or right-click a video link → "Download thumbnail (YTA)" | same |
 | Shorts | automatic | 9:16 version (360x640); can be switched to 16:9 in Settings |
 | **Frame** | Toolbar 📷, popup, or **Alt+Shift+G** | `YTA/frame/<channel>/<title> [id] 01m23s.png`, at the resolution currently playing |
 | **Info + tags** | Toolbar 📋 or popup | Copied as Markdown: title, link, channel, upload date, views (+ views/day), duration, category, **hidden tags**, description |

@@ -48,6 +48,20 @@
 #yta-bar button.done { background: #188038; }
 #yta-bar.min button { display: none; }
 
+/* docked as a panel at the top of the right sidebar (NextLev-style), theme-aware */
+#yta-bar.docked {
+  position: static; right: auto; bottom: auto;
+  margin: 0 0 12px; padding: 8px; width: 100%; box-sizing: border-box;
+  flex-wrap: wrap; box-shadow: none;
+  background: #f2f2f2;
+}
+#yta-bar.docked .yta-logo { padding: 6px 8px; }
+#yta-bar.docked button { color: #0f0f0f; }
+#yta-bar.docked button:hover { background: rgba(0, 0, 0, .08); }
+html[dark] #yta-bar.docked, ytd-app[dark] #yta-bar.docked { background: #272727; }
+html[dark] #yta-bar.docked button, ytd-app[dark] #yta-bar.docked button { color: #f1f1f1; }
+html[dark] #yta-bar.docked button:hover, ytd-app[dark] #yta-bar.docked button:hover { background: #3f3f3f; }
+
 /* toast */
 #yta-toast {
   position: fixed; left: 50%; bottom: 72px; z-index: 2147483001;
