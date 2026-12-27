@@ -159,6 +159,15 @@ async function saveText({ sub, id, title, channel, ext, text }) {
   return { ok: true, file };
 }
 
+// Views + channel from the watch page. The player data of Shorts has no view count.
+async function pageStats(id) {
+  const html = await (await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, { credentials: 'include', signal: AbortSignal.timeout(15000) })).text();
+  return {
+    views: +(html.match(/"originalViewCount":"(\d+)"/)?.[1] || 0) || null,
+    channelId: html.match(/"channelId":"(UC[\w-]{22})"/)?.[1] || ''
+  };
+}
+
 // Fallback when the on-page player can't be read: fetch the watch page (uses browser cookies).
 async function fetchDetails(id) {
   const html = await (await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, { credentials: 'include' })).text();
@@ -176,10 +185,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     frame: saveFrame,
     bulk: saveBulk,
     details: m => fetchDetails(m.id).then(pr => ({ ok: true, pr })),
+    stats: m => pageStats(m.id).then(r => ({ ok: true, ...r })),
     oembed: m => oembed(m.id).then(r => ({ ok: true, ...r })),
     text: saveText,
     openStudio: m => chrome.tabs.create({ url: chrome.runtime.getURL('studio.html') + (m.tab ? '#' + m.tab : '') }).then(() => ({ ok: true })),
-    ...MON_HANDLERS
+    // Where a file made by Studio should be saved (backup, library list).
+    path: async m => ({ ok: true, path: buildPath(await getSettings(), m.sub, '', clean(m.file)) }),
+    ...MON_HANDLERS,
+    ...LIB_HANDLERS
   }[msg?.type];
   if (!run) return false;
   run(msg).then(reply, e => reply({ ok: false, error: String(e?.message || e) }));
@@ -227,5 +240,5 @@ chrome.commands.onCommand.addListener(async cmd => {
   }
 });
 
-// Channel monitor (Chrome: the service worker loads it via importScripts; Firefox: via the manifest scripts list).
-if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js');
+// Channel monitor + library (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
+if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'library.js');

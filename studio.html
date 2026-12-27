@@ -13,8 +13,15 @@
       <button data-tab="feed">🧪 Feed test</button>
       <button data-tab="title">🔤 Title check</button>
       <button data-tab="monitor">📡 Channel monitor <span id="unseen" class="pill" hidden></span></button>
+      <button data-tab="library">⭐ Library</button>
+      <button data-tab="backup">💾 Backup</button>
     </nav>
   </header>
+
+  <div id="stale" class="stale" hidden>
+    <span>YTA Tools was updated, but your browser is still running the old version. Saving to the library and backups won't work until you reload it. Then press F5 on your open YouTube tabs.</span>
+    <button id="reloadExt">Reload extension</button>
+  </div>
 
   <!-- ================= FEED TEST ================= -->
   <main id="tab-feed" class="tab">
@@ -90,6 +97,41 @@
 
     <h2><span>Monitored channels (<span id="chCount">0</span>)</span></h2>
     <div id="channels"></div>
+  </main>
+
+  <!-- ================= LIBRARY ================= -->
+  <main id="tab-library" class="tab" hidden>
+    <p class="lead">Videos you saved with ⭐ on YouTube or in the channel monitor. Views, multiple of the channel's median, and thumbnail are kept as they were when you saved the video.</p>
+
+    <section class="card actions">
+      <input id="libSearch" class="grow" placeholder="Search title, channel, or note">
+      <select id="libKind"><option value="">Videos + Shorts</option><option value="video">Videos</option><option value="short">Shorts</option></select>
+      <select id="libSort"><option value="savedAt">Newest saved</option><option value="ratio">Highest outlier</option><option value="views">Most views</option></select>
+      <button id="libMd" class="ghost">Copy as Markdown</button>
+      <button id="libCsv" class="ghost">Export CSV</button>
+    </section>
+    <div id="libStatus" class="status"></div>
+    <div id="library" class="hits"></div>
+    <p><button id="libMore" class="ghost" hidden>Show more</button></p>
+  </main>
+
+  <!-- ================= BACKUP ================= -->
+  <main id="tab-backup" class="tab" hidden>
+    <p class="lead">Everything is stored only in this browser. Removing the extension, or loading it from a different folder, can delete it. A backup file lets you bring it back or move it to another browser.</p>
+
+    <section class="card">
+      <h3>Save a backup</h3>
+      <p class="hint">Contains your library (with notes and thumbnails), monitored channels, outliers, feed test variants, titles, and settings. Saved to your Downloads folder.</p>
+      <button id="backupBtn">Save backup</button>
+    </section>
+
+    <section class="card">
+      <h3>Restore a backup</h3>
+      <p class="hint">Adds what is missing here and deletes nothing. Settings are replaced by the ones in the backup. Feed test variants are only restored if you have none here.</p>
+      <button id="restoreBtn">Choose backup file</button>
+      <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+    </section>
+    <div id="backupStatus" class="status"></div>
   </main>
 
   <script src="studio.js"></script>

@@ -7,12 +7,12 @@ const { spawnSync } = require('child_process');
 const root = __dirname;
 const dist = path.join(root, 'dist');
 const out = path.join(dist, 'firefox');
-const FILES = ['background.js', 'monitor.js', 'content.js', 'content.css', 'page.js', 'popup.html', 'popup.css', 'popup.js',
+const FILES = ['background.js', 'monitor.js', 'library.js', 'content.js', 'content.css', 'page.js', 'popup.html', 'popup.css', 'popup.js',
   'studio.html', 'studio.css', 'studio.js', 'fonts', 'icons', 'LICENSE'];
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 // Firefox runs MV3 backgrounds as an event page, not a service worker.
-manifest.background = { scripts: ['monitor.js', 'background.js'] };
+manifest.background = { scripts: ['monitor.js', 'library.js', 'background.js'] };
 manifest.browser_specific_settings = {
   gecko: {
     id: 'yta-tools@bearice746-svg.github.io', // permanent: changing it makes Firefox treat this as a new add-on

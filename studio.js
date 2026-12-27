@@ -1,4 +1,4 @@
-// YTA Studio: feed test, title check, channel monitor.
+// YTA Studio: feed test, title check, channel monitor, library, backup.
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => Number(n || 0).toLocaleString('en-US');
@@ -8,11 +8,12 @@ const ago = t => {
   return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 };
 const send = m => chrome.runtime.sendMessage(m).catch(e => ({ ok: false, error: e.message }));
+const videoUrl = v => (v.isShort ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + v.id;
 function status(el, text, err) { el.textContent = text; el.classList.toggle('err', !!err); }
 
 // ---------- tabs ----------
 function showTab(name) {
-  if (!['feed', 'title', 'monitor'].includes(name)) name = 'feed';
+  if (!['feed', 'title', 'monitor', 'library', 'backup'].includes(name)) name = 'feed';
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.tab === name);
   for (const t of document.querySelectorAll('.tab')) t.hidden = t.id !== 'tab-' + name;
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
@@ -238,7 +239,7 @@ async function renderMonitor() {
 
   const sorted = [...hits].sort((a, b) => (a.seen - b.seen) || (b.foundAt - a.foundAt));
   $('hits').innerHTML = sorted.length ? sorted.map(h => {
-    const url = (h.isShort ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + h.id;
+    const url = videoUrl(h);
     const thumb = `https://i.ytimg.com/vi/${h.id}/${h.isShort ? 'oar2' : 'mqdefault'}.jpg`;
     return `<div class="hit ${h.seen ? '' : 'new'}" data-id="${h.id}">
       <a class="hthumb ${h.isShort ? 'short' : ''}" href="${url}" target="_blank" style="background-image:url('${thumb}')"><span class="ratio">${h.ratio}x</span></a>
@@ -249,7 +250,7 @@ async function renderMonitor() {
         <div class="hbtn">
           ${h.seen ? '' : '<button class="small" data-act="seen">Mark as seen</button>'}
           <button class="small ghost" data-act="thumb">⬇ Thumbnail</button>
-          <button class="small ghost" data-act="ref">⭐ Copy ref</button>
+          <button class="small ghost" data-act="ref">⭐ Save ref</button>
         </div>
       </div></div>`;
   }).join('') : '<p class="empty">No outliers yet. Add a channel, then click "Check now".</p>';
@@ -280,9 +281,9 @@ $('hits').addEventListener('click', async e => {
     const r = await send({ type: 'thumb', id, isShort: h.isShort, title: h.title, channel: h.chTitle });
     btn.textContent = r?.ok ? '✓ ' + r.res : 'failed';
   } else if (btn.dataset.act === 'ref') {
-    const url = (h.isShort ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + id;
-    await navigator.clipboard.writeText(`ref: ${url} outlier ${h.ratio}x channel median ${h.chTitle}`);
-    btn.textContent = '✓ copied';
+    await navigator.clipboard.writeText(`ref: ${videoUrl(h)} outlier ${h.ratio}x channel median ${h.chTitle}`);
+    const r = await send({ type: 'refAdd', id, isShort: h.isShort, info: { title: h.title, channel: h.chTitle, views: h.views, ratio: h.ratio } });
+    btn.textContent = r?.ok ? (r.updated ? '✓ already saved' : '✓ saved + copied') : 'not saved';
   }
   btn.disabled = false;
 });
@@ -325,9 +326,182 @@ chrome.storage.onChanged.addListener((ch, area) => {
   if (area === 'local' && (ch.hits || ch.watch || ch.monState || ch.monLast)) renderMonitor();
 });
 
+// ================= LIBRARY =================
+const LIB_PAGE = 60;
+let refs = [], libLimit = LIB_PAGE, libRun = 0;
+
+function libList() {
+  const q = $('libSearch').value.trim().toLowerCase(), kind = $('libKind').value, key = $('libSort').value;
+  return refs
+    .filter(r => (!kind || r.isShort === (kind === 'short')) && (!q || `${r.title}\n${r.channel}\n${r.note}`.toLowerCase().includes(q)))
+    .sort((a, b) => (b[key] ?? -1) - (a[key] ?? -1));
+}
+
+async function renderLibrary() {
+  const run = ++libRun;
+  const list = libList(), shown = list.slice(0, libLimit);
+  const imgs = await chrome.storage.local.get(shown.map(r => 'refimg:' + r.id));
+  if (run !== libRun) return; // a newer render has started
+  $('library').innerHTML = shown.length ? shown.map(r => `<div class="hit" data-id="${r.id}">
+      <a class="hthumb ${r.isShort ? 'short' : ''}" href="${videoUrl(r)}" target="_blank" style="background-image:url('${imgs['refimg:' + r.id] || `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`}')">${r.ratio != null ? `<span class="ratio">${r.ratio}x</span>` : ''}</a>
+      <div class="hbody">
+        <a class="htitle" href="${videoUrl(r)}" target="_blank">${esc(r.title)}</a>
+        <span class="hmeta">${esc(r.channel)} · ${r.isShort ? 'Shorts' : 'Video'}</span>
+        <span class="hmeta">${r.views != null ? fmt(r.views) + ' views · ' : ''}saved ${ago(r.savedAt)}</span>
+        <textarea rows="2" placeholder="Why is it interesting?">${esc(r.note)}</textarea>
+        <div class="hbtn">
+          <button class="small ghost" data-act="thumb">⬇ Thumbnail</button>
+          <button class="small ghost" data-act="copy">📋 Copy ref</button>
+          <button class="small ghost" data-act="remove">remove</button>
+        </div>
+      </div></div>`).join('')
+    : `<p class="empty">${refs.length ? 'No saved video matches.' : 'Nothing saved yet. Open a video on YouTube and click ⭐ Ref.'}</p>`;
+  $('libMore').hidden = list.length <= libLimit;
+  $('libMore').textContent = `Show more (${list.length - shown.length} left)`;
+}
+
+function libReset() { libLimit = LIB_PAGE; renderLibrary(); }
+$('libSearch').oninput = $('libKind').onchange = $('libSort').onchange = libReset;
+$('libMore').onclick = () => { libLimit += LIB_PAGE; renderLibrary(); };
+
+$('library').addEventListener('change', async e => {
+  const id = e.target.closest('textarea') && e.target.closest('.hit').dataset.id;
+  if (!id) return;
+  const r = await send({ type: 'refNote', id, note: e.target.value.trim() });
+  status($('libStatus'), r?.ok ? 'Note saved.' : 'Note not saved: ' + r?.error, !r?.ok);
+});
+$('library').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-act]');
+  const card = btn?.closest('.hit');
+  const r = card && refs.find(x => x.id === card.dataset.id);
+  if (!r) return;
+  if (btn.dataset.act === 'remove') {
+    if (confirm(`Remove "${r.title}" from the library?`)) await send({ type: 'refRemove', id: r.id });
+  } else if (btn.dataset.act === 'copy') {
+    await navigator.clipboard.writeText(`ref: ${videoUrl(r)} ${card.querySelector('textarea').value.trim()}`.trim());
+    btn.textContent = '✓ copied';
+  } else {
+    btn.disabled = true;
+    const res = await send({ type: 'thumb', id: r.id, isShort: r.isShort, title: r.title, channel: r.channel });
+    btn.textContent = res?.ok ? '✓ ' + res.res : 'failed';
+    btn.disabled = false;
+  }
+});
+
+async function saveFile(sub, file, text, mime) {
+  const { path } = await send({ type: 'path', sub, file });
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  try { await chrome.downloads.download({ url, filename: path, conflictAction: 'uniquify', saveAs: false }); }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
+  return path;
+}
+const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD, local time
+
+$('libMd').onclick = async () => {
+  const list = libList();
+  if (!list.length) return status($('libStatus'), 'Nothing to copy.', true);
+  const line = s => s.replace(/\s+/g, ' ').trim();
+  await navigator.clipboard.writeText(list.map(r => {
+    const facts = [r.channel, r.ratio != null && `${r.ratio}x median`, r.views != null && `${fmt(r.views)} views`].filter(Boolean).join(', ');
+    return `- [${line(r.title).replace(/[\[\]\\]/g, '\\$&')}](${videoUrl(r)}) (${facts})${r.note ? ': ' + line(r.note) : ''}`;
+  }).join('\n'));
+  status($('libStatus'), `Copied ${list.length} video${list.length === 1 ? '' : 's'} as Markdown.`);
+};
+$('libCsv').onclick = async () => {
+  const list = libList();
+  if (!list.length) return status($('libStatus'), 'Nothing to export.', true);
+  const rows = [['saved', 'title', 'channel', 'type', 'views', 'x_median', 'note', 'url'],
+    ...list.map(r => [new Date(r.savedAt).toLocaleDateString('sv'), r.title, r.channel, r.isShort ? 'Shorts' : 'Video', r.views ?? '', r.ratio ?? '', r.note, videoUrl(r)])];
+  const csv = '\ufeff' + rows.map(r => r.map(v => /[",\r\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\r\n');
+  try { status($('libStatus'), 'Saved to Downloads/' + await saveFile('library', `yta-library-${today()}.csv`, csv, 'text/csv')); }
+  catch (e) { status($('libStatus'), 'Failed: ' + e.message, true); }
+};
+
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== 'local' || !ch.refs) return;
+  const ids = l => l.map(r => `${r.id} ${r.views} ${r.ratio}`).join();
+  const before = ids(refs);
+  refs = ch.refs.newValue || [];
+  if (ids(refs) !== before) return renderLibrary();
+  // Only a note changed: don't redraw, or a click right after typing would miss its button.
+  for (const card of $('library').querySelectorAll('.hit')) {
+    const t = card.querySelector('textarea'), r = refs.find(x => x.id === card.dataset.id);
+    if (r && t !== document.activeElement) t.value = r.note;
+  }
+});
+
+async function initLibrary() {
+  ({ refs = [] } = await chrome.storage.local.get('refs'));
+  renderLibrary();
+}
+
+// ================= BACKUP =================
+const BACKUP_FORMAT = 1;
+
+$('backupBtn').onclick = async () => {
+  $('backupBtn').disabled = true;
+  try {
+    const all = await chrome.storage.local.get(null);
+    const images = {};
+    for (const k in all) if (k.startsWith('refimg:')) images[k.slice(7)] = all[k];
+    const file = {
+      app: 'yta-tools', format: BACKUP_FORMAT, version: chrome.runtime.getManifest().version, savedAt: new Date().toISOString(),
+      settings: await chrome.storage.sync.get(null), titles: $('titles').value,
+      watch: all.watch || [], hits: all.hits || [], refs: all.refs || [], mock, images
+    };
+    const path = await saveFile('backup', `yta-backup-${today()}.json`, JSON.stringify(file), 'application/json');
+    status($('backupStatus'), `Saved to Downloads/${path} (${file.refs.length} saved video${file.refs.length === 1 ? '' : 's'}, ${file.watch.length} channel${file.watch.length === 1 ? '' : 's'}).`);
+  } catch (e) { status($('backupStatus'), 'Failed: ' + e.message, true); }
+  $('backupBtn').disabled = false;
+};
+
+$('restoreBtn').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  $('restoreBtn').disabled = true;
+  try {
+    let data = null;
+    try { data = JSON.parse(await f.text()); } catch {}
+    if (data?.app !== 'yta-tools') throw new Error('this is not a YTA Tools backup file');
+    if (data.format !== BACKUP_FORMAT) throw new Error('this backup was made by a newer version of YTA Tools, update the extension first');
+    status($('backupStatus'), 'Restoring...');
+    clearTimeout(saveTimer);
+    await chrome.storage.local.set({ mock });
+    // Thumbnails go straight to storage: together they can be too big for one message.
+    const have = new Set(refs.map(r => r.id));
+    for (const r of Array.isArray(data.refs) ? data.refs : []) {
+      const img = data.images?.[r?.id];
+      if (/^[\w-]{11}$/.test(r?.id) && !have.has(r.id) && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(img)) await chrome.storage.local.set({ ['refimg:' + r.id]: img });
+    }
+    const { settings, watch, hits, refs: saved, mock: feed } = data;
+    const r = await send({ type: 'restore', data: { settings, watch, hits, refs: saved, mock: feed } });
+    if (!r?.ok) throw new Error(r?.error || 'no response');
+    if (!$('titles').value && typeof data.titles === 'string') { $('titles').value = data.titles; $('titles').oninput(); }
+    await initFeed();
+    await initMonitor();
+    status($('backupStatus'), `Restored: ${r.refs} saved video${r.refs === 1 ? '' : 's'}, ${r.channels} channel${r.channels === 1 ? '' : 's'}, settings${r.feed ? ', feed test variants' : ''}. Anything already here was kept.`);
+  } catch (err) { status($('backupStatus'), 'Not restored: ' + err.message, true); }
+  $('restoreBtn').disabled = false;
+};
+
+// ---------- updated on disk, but not reloaded ----------
+// This page is read from disk right away, while the background keeps running the old code until a reload.
+async function checkStale() {
+  const [r, disk] = await Promise.all([
+    send({ type: 'path', sub: 'backup', file: 'x' }),
+    fetch('manifest.json', { cache: 'no-store' }).then(x => x.json()).catch(() => null)
+  ]);
+  $('stale').hidden = !!r?.ok && (!disk || disk.version === chrome.runtime.getManifest().version);
+}
+$('reloadExt').onclick = () => chrome.runtime.reload();
+
 // ---------- start ----------
+checkStale();
 (async () => {
   await initFeed();
   await initMonitor();
+  await initLibrary();
   showTab(location.hash.slice(1));
 })();

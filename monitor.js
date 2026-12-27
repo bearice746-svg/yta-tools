@@ -15,6 +15,15 @@ const xmlText = s => String(s || '')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
   .replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
 
+// Everything that changes watch, hits, monState or refs goes through this queue: read, change and
+// write without network requests in between, so two actions can't overwrite each other.
+let dataQueue = Promise.resolve();
+function dataLock(fn) {
+  const p = dataQueue.then(fn);
+  dataQueue = p.catch(() => {});
+  return p;
+}
+
 async function monLoad() {
   const { watch = [], hits = [], monState = {}, monLast = 0 } =
     await chrome.storage.local.get(['watch', 'hits', 'monState', 'monLast']);
@@ -79,10 +88,23 @@ function monParseFeed(xml) {
   return { title, entries };
 }
 
+// The feed sometimes answers 503 and works again a few seconds later, so try up to 3 times.
+async function monFeed(channelId) {
+  for (let left = 2; ; left--) {
+    await chrome.runtime.getPlatformInfo(); // keeps Chrome from stopping the service worker during a long check
+    try {
+      const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error('RSS HTTP ' + r.status);
+      return monParseFeed(await r.text());
+    } catch (e) {
+      if (!left) throw e;
+      await monSleep(left === 2 ? 1000 : 3000);
+    }
+  }
+}
+
 async function monCheckChannel(ch, s, now) {
-  const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`, { cache: 'no-store' });
-  if (!r.ok) throw new Error('RSS HTTP ' + r.status);
-  const { title, entries } = monParseFeed(await r.text());
+  const { title, entries } = await monFeed(ch.id);
   const state = { checked: now, title: title || ch.title, count: entries.length, recent: [], error: '' };
   const found = [];
   for (const isShort of [false, true]) {
@@ -109,32 +131,40 @@ let monRunning = null;
 function monRun(onlyId) {
   if (monRunning && !onlyId) return monRunning;
   const p = (async () => {
-    const { watch, hits, monState, s } = await monLoad();
+    const { watch: toCheck, s } = await monLoad();
     const now = Date.now();
-    const byId = new Map(hits.map(h => [h.id, h]));
-    const fresh = [];
-    let errors = 0;
-    for (const ch of watch) {
+    const results = new Map(); // channel id -> { state, found } or { error }
+    for (const ch of toCheck) {
       if (onlyId && ch.id !== onlyId) continue;
-      try {
-        const { state, found } = await monCheckChannel(ch, s, now);
-        monState[ch.id] = state;
-        if (state.title && state.title !== ch.title) ch.title = state.title;
-        for (const f of found) {
-          const old = byId.get(f.id);
-          const h = { ...(old || { seen: false, foundAt: now }), id: f.id, ch: ch.id, chTitle: state.title,
-            title: f.title, views: f.views, ratio: f.ratio, base: f.base, published: f.published, isShort: f.isShort, updated: now };
-          if (!old) fresh.push(h);
-          byId.set(f.id, h);
-        }
-      } catch (e) {
-        errors++;
-        monState[ch.id] = { ...(monState[ch.id] || {}), checked: now, error: String(e.message || e) };
-      }
+      try { results.set(ch.id, await monCheckChannel(ch, s, now)); }
+      catch (e) { results.set(ch.id, { error: String(e.message || e) }); }
       await monSleep(300);
     }
-    const list = [...byId.values()].sort((a, b) => b.foundAt - a.foundAt).slice(0, 300);
-    await chrome.storage.local.set({ watch, hits: list, monState, monLast: now });
+    const errors = [...results.values()].filter(r => r.error).length;
+    // The check takes a while: merge into the current data, so channels added or removed
+    // and outliers marked as seen in the meantime are kept.
+    const fresh = await dataLock(async () => {
+      const { watch, hits, monState } = await monLoad();
+      const byId = new Map(hits.map(h => [h.id, h]));
+      const added = [];
+      for (const ch of watch) {
+        const r = results.get(ch.id);
+        if (!r) continue;
+        if (r.error) { monState[ch.id] = { ...(monState[ch.id] || {}), checked: now, error: r.error }; continue; }
+        monState[ch.id] = r.state;
+        if (r.state.title) ch.title = r.state.title;
+        for (const f of r.found) {
+          const old = byId.get(f.id);
+          const h = { ...(old || { seen: false, foundAt: now }), id: f.id, ch: ch.id, chTitle: r.state.title,
+            title: f.title, views: f.views, ratio: f.ratio, base: f.base, published: f.published, isShort: f.isShort, updated: now };
+          if (!old) added.push(h);
+          byId.set(f.id, h);
+        }
+      }
+      const list = [...byId.values()].sort((a, b) => b.foundAt - a.foundAt).slice(0, 300);
+      await chrome.storage.local.set({ watch, hits: list, monState, monLast: now });
+      return added;
+    });
     await monBadge();
     if (s.monNotify) for (const h of fresh.slice(0, 5)) {
       chrome.notifications.create('yta-hit-' + h.id, {
@@ -144,7 +174,7 @@ function monRun(onlyId) {
         priority: 1
       });
     }
-    return { ok: true, checked: onlyId ? 1 : watch.length, fresh: fresh.length, errors };
+    return { ok: true, checked: results.size, fresh: fresh.length, errors };
   })();
   if (!onlyId) monRunning = p.finally(() => { monRunning = null; });
   return p;
@@ -167,33 +197,41 @@ async function monSchedule() {
 // ---------- messages ----------
 const MON_HANDLERS = {
   async monAdd({ inputs }) {
-    const { watch } = await monLoad();
     const added = [], failed = [];
     for (const input of inputs) {
       try {
         const ch = await monResolve(input);
-        if (!watch.some(w => w.id === ch.id)) { watch.push(ch); added.push(ch); }
+        const isNew = await dataLock(async () => {
+          const { watch } = await monLoad();
+          if (watch.some(w => w.id === ch.id)) return false;
+          await chrome.storage.local.set({ watch: [...watch, ch] });
+          return true;
+        });
+        if (isNew) added.push(ch);
         else failed.push(`${input}: already monitored`);
       } catch (e) { failed.push(`${input}: ${e.message}`); }
     }
-    await chrome.storage.local.set({ watch });
     for (const ch of added) await monRun(ch.id);
     await monSchedule();
     return { ok: true, added: added.map(c => c.title), failed };
   },
   async monRemove({ id }) {
-    const { watch, monState, hits } = await monLoad();
-    delete monState[id];
-    await chrome.storage.local.set({ watch: watch.filter(w => w.id !== id), monState, hits: hits.filter(h => h.ch !== id) });
+    await dataLock(async () => {
+      const { watch, monState, hits } = await monLoad();
+      delete monState[id];
+      await chrome.storage.local.set({ watch: watch.filter(w => w.id !== id), monState, hits: hits.filter(h => h.ch !== id) });
+    });
     await monSchedule();
     await monBadge();
     return { ok: true };
   },
   monRun: () => monRun(),
   async monSeen({ ids }) {
-    const { hits } = await monLoad();
-    for (const h of hits) if (!ids || ids.includes(h.id)) h.seen = true;
-    await chrome.storage.local.set({ hits });
+    await dataLock(async () => {
+      const { hits } = await monLoad();
+      for (const h of hits) if (!ids || ids.includes(h.id)) h.seen = true;
+      await chrome.storage.local.set({ hits });
+    });
     await monBadge();
     return { ok: true };
   }

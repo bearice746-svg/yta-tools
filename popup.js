@@ -58,6 +58,9 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
   });
 
   if (v) {
+    const { refs = [] } = await chrome.storage.local.get('refs');
+    const saved = refs.find(r => r.id === v.id);
+    if (saved) $('why').value = saved.note;
     $('prev').src = `https://i.ytimg.com/vi/${v.id}/${v.isShort ? 'oar2' : 'hqdefault'}.jpg`;
     if (v.isShort) $('prev').style.aspectRatio = '9/16';
     if (v.isShort) $('prev').style.maxHeight = '260px';
@@ -89,7 +92,10 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
       } else if (act === 'ref') {
         const link = v.isShort ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`;
         await navigator.clipboard.writeText(`ref: ${link} ${$('why').value.trim()}`.trim());
-        status('Copied: ref + link + reason');
+        status('Copied. Saving to library...');
+        const r = await toTab(tab.id, { type: 'saveRef', note: $('why').value.trim() });
+        r?.ok ? status(r.updated ? 'Already in library, note updated + copied' : 'Saved to library + copied')
+          : status('Copied, but not saved to library: ' + (r?.error || 'reload the extension, then press F5 on YouTube'), false);
       } else if (act === 'tx') {
         status('Getting transcript...');
         const r = await toTab(tab.id, { type: 'getTranscript' });

@@ -183,6 +183,7 @@
       pr = r.pr;
     }
     const d = pr.videoDetails, mf = pr.microformat?.playerMicroformatRenderer || {};
+    const views = +d.viewCount || (await send({ type: 'stats', id: v.id }))?.views || null;
     const pub = (mf.publishDate || mf.uploadDate || '').slice(0, 10);
     const today = new Date().toISOString().slice(0, 10);
     const days = pub ? Math.max(1, Math.round((Date.now() - new Date(pub)) / 864e5)) : null;
@@ -194,7 +195,7 @@
       `- Channel: ${d.author}${mf.ownerProfileUrl ? ` (${mf.ownerProfileUrl})` : ''}`,
       `- Format: ${v.isShort ? 'Shorts' : 'Video'} · ${fmtDur(d.lengthSeconds)}`,
       `- Upload: ${pub || '?'}${days ? ` (${days} day${days === 1 ? '' : 's'} ago)` : ''}`,
-      `- Views: ${fmtNum(d.viewCount)} as of ${today}${days ? ` (~${fmtNum(Math.round(d.viewCount / days))}/day)` : ''}`,
+      `- Views: ${views ? fmtNum(views) : '?'} as of ${today}${views && days ? ` (~${fmtNum(Math.round(views / days))}/day)` : ''}`,
       mf.category ? `- Category: ${mf.category}` : null,
       `- Tags (${tags.length}): ${tags.join(', ') || '(none)'}`,
       `- Thumbnail: https://i.ytimg.com/vi/${d.videoId}/maxresdefault.jpg`,
@@ -212,14 +213,28 @@
     } catch (e) { toast(e.message, true); }
   }
 
-  // ---------- 4. ref: copy "ref: <link> <reason>" for reference notes ----------
-  async function copyRef() {
+  // ---------- 4. ref: save to the Studio library + copy "ref: <link> <reason>" ----------
+  async function saveRef(note) {
+    const v = parseVideo(location.href);
+    if (!v) return { ok: false, error: 'Open a video or Shorts page first' };
+    const d = (await pagePR(v.id))?.videoDetails;
+    const info = d && { title: d.title, channel: d.author, channelId: d.channelId, views: +d.viewCount || null };
+    return send({ type: 'refAdd', ...v, note, info });
+  }
+
+  async function refClick(btn) {
     const v = parseVideo(location.href);
     if (!v) return toast('Open a video or Shorts page first', true);
-    const why = prompt('Why is it interesting? (optional)');
+    const { refs = [] } = await chrome.storage.local.get('refs');
+    const why = prompt('Why is it interesting? (optional)', refs.find(r => r.id === v.id)?.note || '');
     if (why === null) return;
-    const ok = await copy(`ref: ${videoUrl(v)} ${why.trim()}`.trim());
-    toast(ok ? 'Copied: ref + link + reason' : 'Could not copy', !ok);
+    const note = why.trim();
+    const copied = await copy(`ref: ${videoUrl(v)} ${note}`.trim());
+    btn?.classList.add('busy');
+    const r = await saveRef(note);
+    btn?.classList.remove('busy');
+    if (!r?.ok) return toast('Not saved to library: ' + (r?.error || 'no response, reload the tab'), true);
+    toast((r.updated ? 'Already in library, note updated' : 'Saved to library') + (copied ? ' + copied' : ''));
   }
 
   // ---------- 5. outlier badges on a channel's Videos/Shorts/Live tabs ----------
@@ -607,7 +622,7 @@
       <button data-act="frame" title="Save the current frame as PNG (Alt+Shift+G)">📷 Frame</button>
       <button data-act="info" title="Copy title, tags, description, views (Markdown)">📋 Info</button>
       <button data-act="tx" title="Get transcript: save .md + copy">📝 Transcript</button>
-      <button data-act="ref" title="Copy 'ref: link reason' to clipboard">⭐ Ref</button>`;
+      <button data-act="ref" title="Save to the Studio library + copy 'ref: link reason'">⭐ Ref</button>`;
     if (sessionStorage.getItem('yta-bar-min') === '1') bar.classList.add('min');
     bar.addEventListener('click', e => {
       if (e.target.closest('.yta-logo')) {
@@ -621,7 +636,7 @@
       if (act === 'thumb') doThumb(cur, e.target.closest('button'));
       else if (act === 'frame') grabFrame();
       else if (act === 'info') copyInfo();
-      else if (act === 'ref') copyRef();
+      else if (act === 'ref') refClick(e.target.closest('button'));
       else if (act === 'tx') transcriptClick(e.target.closest('button'));
     });
     document.body.appendChild(bar);
@@ -635,6 +650,7 @@
       infoText().then(text => reply({ ok: true, text }), e => reply({ ok: false, error: e.message }));
       return true;
     }
+    else if (m?.type === 'saveRef') { saveRef(m.note).then(reply); return true; }
     else if (m?.type === 'collect') reply(collect());
     else if (m?.type === 'getTranscript') {
       saveTranscript().then(t => reply({ ok: true, text: t.md, count: t.count, words: t.words }), e => reply({ ok: false, error: e.message }));

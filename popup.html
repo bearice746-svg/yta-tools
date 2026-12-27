@@ -14,11 +14,11 @@
       <button data-act="thumb">⬇ Thumbnail</button>
       <button data-act="frame">📷 Frame</button>
       <button data-act="info">📋 Info + tags</button>
-      <button data-act="ref">⭐ Copy ref</button>
+      <button data-act="ref">⭐ Save ref</button>
       <button data-act="tx">📝 Transcript</button>
       <button data-act="watchch">📡 Monitor channel</button>
     </div>
-    <input id="why" placeholder="Why is it interesting? (for Copy ref, optional)">
+    <input id="why" placeholder="Why is it interesting? (for Save ref, optional)">
   </section>
 
   <section id="page" hidden>
@@ -30,10 +30,11 @@
 
   <section id="studio">
     <h2>Studio</h2>
-    <div class="grid3">
+    <div class="grid studio">
       <button data-studio="feed">🧪 Feed test<small id="mockState"></small></button>
       <button data-studio="title">🔤 Title check</button>
       <button data-studio="monitor">📡 Monitor<small id="monState"></small></button>
+      <button data-studio="library">⭐ Library</button>
     </div>
     <label class="chk"><input type="checkbox" id="mockOn"> Show test thumbnails in feed</label>
   </section>
@@ -52,6 +53,7 @@
     <label class="chk"><input type="checkbox" id="hoverButton"> ⬇ button on every thumbnail</label>
     <label class="chk"><input type="checkbox" id="toolbar"> Toolbar on video pages</label>
     <label class="chk"><input type="checkbox" id="outlier"> Outlier badges on channel Videos/Shorts tabs</label>
+    <button data-studio="backup" class="wide">💾 Backup and restore</button>
     <p class="muted small">Shortcuts: Alt+Shift+D thumbnail, Alt+Shift+G frame. Change them at chrome://extensions/shortcuts</p>
   </details>
 
