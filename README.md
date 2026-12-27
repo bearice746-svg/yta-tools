@@ -55,6 +55,12 @@ Open it from the popup (Alt+Shift+Y) → **Studio**.
 | **⭐ Library** | Every video you saved with ⭐, with its thumbnail, views, and multiple of the channel's median as they were when you saved it. Search, filter, sort, edit notes, copy as Markdown, or export a CSV |
 | **💾 Backup** | Saves your library, monitored channels, outliers, feed test, and settings to one file, and restores them |
 
+![Title check: where a title gets cut off across five YouTube layouts](docs/title-check.jpg)
+
+![Channel monitor: outlier uploads from your reference channels](docs/monitor.jpg)
+
+![Feed test: thumbnail and title variants to drop into the real YouTube feed](docs/feed-test.jpg)
+
 ![The library of saved videos in Studio](docs/library.jpg)
 
 ### How the channel monitor works
