@@ -14,7 +14,7 @@
       <button data-tab="title">🔤 Title check</button>
       <button data-tab="monitor">📡 Channel monitor <span id="unseen" class="pill" hidden></span></button>
       <button data-tab="library">⭐ Library</button>
-      <button data-tab="backup">💾 Backup</button>
+      <button data-tab="backup">🔄 Sync &amp; backup</button>
     </nav>
   </header>
 
@@ -117,7 +117,19 @@
 
   <!-- ================= BACKUP ================= -->
   <main id="tab-backup" class="tab" hidden>
-    <p class="lead">Everything is stored only in this browser. Removing the extension, or loading it from a different folder, can delete it. A backup file lets you bring it back or move it to another browser.</p>
+    <p class="lead">Everything is stored in this browser, and removing the extension deletes it. Sync it through your Google Drive to have it in every browser you use, or save a backup file.</p>
+
+    <section class="card" id="syncCard">
+      <h3>Sync with Google Drive</h3>
+      <p class="hint">Keeps your library, monitored channels, outliers, feed test, and settings the same in every browser where you sign in with the same Google account. It is stored in a hidden app folder in your own Google Drive: YTA Tools can only see that folder, not your other files, and there is no YTA Tools server.</p>
+      <div class="row" id="syncOut"><button id="syncIn">Sign in with Google</button></div>
+      <div class="row" id="syncOn" hidden>
+        <span id="syncWho" class="grow"></span>
+        <button id="syncNowBtn" class="ghost">Sync now</button>
+        <button id="syncOffBtn" class="ghost">Sign out</button>
+      </div>
+      <div id="syncStatus" class="status"></div>
+    </section>
 
     <section class="card">
       <h3>Save a backup</h3>
@@ -134,6 +146,7 @@
     <div id="backupStatus" class="status"></div>
   </main>
 
+  <script src="auth.js"></script>
   <script src="studio.js"></script>
 </body>
 </html>

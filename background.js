@@ -199,7 +199,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     path: async m => ({ ok: true, path: buildPath(await getSettings(), m.sub, '', clean(m.file)) }),
     ...MON_HANDLERS,
     ...LIB_HANDLERS,
-    ...SCORE_HANDLERS
+    ...SCORE_HANDLERS,
+    ...SYNC_HANDLERS
   }[msg?.type];
   if (!run) return false;
   run(msg).then(reply, e => reply({ ok: false, error: String(e?.message || e) }));
@@ -247,5 +248,5 @@ chrome.commands.onCommand.addListener(async cmd => {
   }
 });
 
-// Channel monitor, library, channel medians (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
-if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'library.js', 'score.js');
+// Channel monitor, library, channel medians, sync (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
+if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'library.js', 'score.js', 'auth.js', 'sync.js');

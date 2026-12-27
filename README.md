@@ -4,7 +4,7 @@ A browser extension for YouTube research: download thumbnails in one click, save
 
 ![Outlier scores in YouTube search results](docs/search.jpg)
 
-Free, with no account, API key, or server. Everything runs in your own browser, and files are saved to your Downloads folder.
+Free, with no account, API key, or server. Everything runs in your own browser, and files are saved to your Downloads folder. Optionally, sign in with Google to sync your data across browsers through your own Google Drive.
 
 ## Install
 
@@ -17,6 +17,8 @@ Free, with no account, API key, or server. Everything runs in your own browser, 
 5. Pin the red ⬇ icon to the toolbar. If a YouTube tab is already open, press F5 once.
 
 To update: download the new version, overwrite the folder, click ↻ on the extension's card, then press F5 on open YouTube tabs.
+
+**Updating from 1.3.x or older:** version 1.4.0 has a permanent extension ID (Google sign-in needs it), so your browser sees it as a new extension with empty storage. In the old version, open **Studio → Backup → Save backup** first. Then load the new folder with **Load unpacked**, open **Studio → Sync & backup → Choose backup file**, and remove the old version once everything is there.
 
 ### Firefox
 Needs Firefox 140 or newer on desktop. The file is signed by Mozilla, so it stays installed after a restart.
@@ -53,7 +55,7 @@ Open it from the popup (Alt+Shift+Y) → **Studio**.
 | **🔤 Title check** | Previews titles in 5 layouts (desktop home, search, suggestions, mobile home, Shorts shelf) using YouTube's font, and shows where each title gets cut off |
 | **📡 Channel monitor** | Add reference channels. The extension checks their latest uploads every 2 hours. When a new video gets far more views than usual (default ≥3x the median), you get a notification and a red number on the icon |
 | **⭐ Library** | Every video you saved with ⭐, with its thumbnail, views, and multiple of the channel's median as they were when you saved it. Search, filter, sort, edit notes, copy as Markdown, or export a CSV |
-| **💾 Backup** | Saves your library, monitored channels, outliers, feed test, and settings to one file, and restores them |
+| **☁️ Sync & backup** | Syncs your library, monitored channels, outliers, feed test, and settings across browsers through your own Google Drive, or saves them to a backup file and restores them |
 
 ![Title check: where a title gets cut off across five YouTube layouts](docs/title-check.jpg)
 
@@ -72,8 +74,17 @@ Details:
 - The threshold, time window, check interval, and notifications can all be changed.
 - Checks only run while the browser is open.
 
+### Sync across browsers
+Open **Studio → Sync & backup → Sign in with Google** in each browser where you use YTA Tools (Chrome, Edge, Firefox, and others), with the same Google account. Your library, monitored channels, outliers, feed test, and settings then stay the same everywhere.
+
+- Data goes straight from your browser to a hidden app folder in **your own** Google Drive. YTA Tools can only see that folder, not your other files, and there is no YTA Tools server. See [PRIVACY.md](PRIVACY.md).
+- It syncs a few seconds after each change, every 30 minutes, and when you open Studio, while the browser is open.
+- The first sign-in in a browser combines its library and channels with the ones in Drive and takes the settings and feed test from Drive. After that, the most recent change wins, item by item. Removing a video in one browser removes it everywhere.
+- Titles typed in Title check stay in the browser where you typed them.
+- **Sign out** stops syncing and withdraws the access. To delete the copy in Drive: Google Drive → Settings → Manage apps → YTA Tools → Options → Delete hidden app data.
+
 ### Backup and restore
-Your data exists only in your browser, and removing the extension deletes it. Open **Studio → Backup → Save backup** now and then, and before you move the extension to another folder or browser. The file is saved to `Downloads/YTA/backup`.
+Your data lives in your browser (and in your Google Drive if you sync), and removing the extension deletes the copy in the browser. Open **Studio → Sync & backup → Save backup** now and then, and before you move the extension to another browser. The file is saved to `Downloads/YTA/backup`.
 
 Restoring adds what is missing and deletes nothing. If a video or channel is already there, the one in your browser is kept. Settings are replaced by the ones in the backup.
 
@@ -90,8 +101,9 @@ Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ but
 - YouTube changes its layout often. If a button goes missing, please open an issue.
 
 ## Privacy
-- No data is sent to any server other than YouTube's own (`youtube.com`, `i.ytimg.com`). Channel lookups for feed badges are sent without your YouTube sign-in.
-- Settings, test variants, the channel list, and your library are stored in your browser's `chrome.storage`. Removing the extension removes that data too, unless you saved a backup.
+- No data is sent to any server other than YouTube's own (`youtube.com`, `i.ytimg.com`) and, only if you sign in to sync, your own Google Drive (`googleapis.com`). Channel lookups for feed badges are sent without your YouTube sign-in.
+- Settings, test variants, the channel list, and your library are stored in your browser's `chrome.storage`. Removing the extension removes that data too, unless you synced it or saved a backup.
+- Sync only asks Google for access to its own hidden app folder in your Drive. Full details: [PRIVACY.md](PRIVACY.md).
 
 ## Permissions
 | Permission | Used for |
@@ -100,11 +112,13 @@ Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ but
 | `storage`, `unlimitedStorage` | settings, test variant images, the monitored channel list, your library |
 | `contextMenus` | the "Download thumbnail" right-click menu |
 | `activeTab`, `clipboardWrite` | reading the open tab, copying info |
-| `alarms`, `notifications` | scheduling channel monitor checks and showing their notifications |
+| `alarms`, `notifications` | scheduling channel monitor checks and sync, and showing monitor notifications |
+| `identity` | the Google sign-in window for sync |
 | Access to `youtube.com`, `i.ytimg.com` | reading pages and thumbnail images |
+| Access to `www.googleapis.com` | syncing with your Google Drive, only after you sign in |
 
 ## Files
-`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `score.js` (channel medians) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `fonts/` (Roboto, OFL license) · `icons/`
+`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `score.js` (channel medians) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `fonts/` (Roboto, OFL license) · `icons/`
 
 ## License
 MIT, see `LICENSE`. The Roboto font uses the SIL Open Font License 1.1 (`fonts/OFL.txt`).

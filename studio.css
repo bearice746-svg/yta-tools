@@ -20,7 +20,7 @@ nav button:hover { background: #272727; }
 nav button.on { background: #f1f1f1; color: #0f0f0f; }
 .pill { background: #d93025; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 12px; margin-left: 4px; }
 .stale { display: flex; gap: 16px; align-items: center; justify-content: center; padding: 12px 24px; background: #4e3a00; color: #ffe082; }
-.stale[hidden] { display: none; }
+.stale[hidden], .row[hidden], .card[hidden] { display: none; }
 .stale button { background: #cc0000; flex: none; }
 main { max-width: 1280px; margin: 0 auto; padding: 18px 24px 60px; }
 .lead { color: #bbb; max-width: 900px; margin-top: 4px; }

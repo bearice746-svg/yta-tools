@@ -25,10 +25,11 @@ window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 // ================= FEED TEST =================
 const MOCK_DEFAULT = { enabled: false, mark: false, slots: '2, 6, 10', channel: '', avatar: '', views: '', variants: [{ img: '', title: '', format: '16:9', duration: '' }] };
 let mock = structuredClone(MOCK_DEFAULT);
-let saveTimer;
+let saveTimer, lastMock = '';
 function saveMock() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
+    lastMock = JSON.stringify(mock);
     await chrome.storage.local.set({ mock });
     const n = mock.variants.filter(v => v.img).length;
     status($('feedStatus'), mock.enabled
@@ -141,6 +142,10 @@ async function initFeed() {
   $('mMark').checked = !!mock.mark;
   renderVariants();
 }
+// Changed somewhere else (the popup switch, a sync from another browser): show it, unless it is this page's own save.
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === 'local' && ch.mock?.newValue && JSON.stringify(ch.mock.newValue) !== lastMock) { clearTimeout(saveTimer); initFeed(); }
+});
 
 // ================= TITLE CHECK =================
 // Sizes follow YouTube's layout as of December 2026 (approximate).
@@ -486,6 +491,61 @@ $('restoreFile').onchange = async e => {
   $('restoreBtn').disabled = false;
 };
 
+// ================= SYNC =================
+const SYNC_BUSY_MAX = 3 * 6e4; // a sync "running" longer than this was cut off (browser closed meanwhile)
+
+async function renderSync() {
+  if (!SYNC_CLIENT_ID) { $('syncCard').hidden = true; return; }
+  const { syncAccount: a, syncState: s = {} } = await chrome.storage.local.get(['syncAccount', 'syncState']);
+  const busy = !!s.busy && Date.now() - (s.at || 0) < SYNC_BUSY_MAX;
+  $('syncOut').hidden = !!a;
+  $('syncOn').hidden = !a;
+  if (!a) return;
+  $('syncWho').textContent = 'Signed in as ' + a.email;
+  $('syncNowBtn').textContent = s.needSignIn ? 'Sign in again' : 'Sync now';
+  $('syncNowBtn').disabled = busy;
+  status($('syncStatus'), busy ? s.busy
+    : s.needSignIn ? 'Google wants you to sign in again before syncing.'
+    : s.error ? 'Last sync failed: ' + s.error
+    : s.last ? 'Synced ' + (Date.now() - s.last < 6e4 ? 'just now' : ago(s.last)) + '.' : 'Not synced yet.',
+  !busy && !!(s.needSignIn || s.error));
+}
+
+async function syncAndReload() {
+  const r = await send({ type: 'syncNow' });
+  await renderSync();
+  if (r?.ok) await initMonitor(); // the monitor settings; the rest follows storage changes by itself
+}
+
+async function signIn() {
+  status($('syncStatus'), 'Waiting for Google...');
+  try { await googleSignIn(); return true; }
+  catch (e) { status($('syncStatus'), 'Not signed in: ' + e.message, true); return false; }
+}
+
+$('syncIn').onclick = async () => {
+  $('syncIn').disabled = true;
+  const ok = await signIn();
+  $('syncIn').disabled = false;
+  if (!ok) return;
+  await renderSync();
+  await syncAndReload();
+};
+$('syncNowBtn').onclick = async () => {
+  const { syncState: s = {} } = await chrome.storage.local.get('syncState');
+  if (s.needSignIn && !await signIn()) return;
+  $('syncNowBtn').disabled = true;
+  await syncAndReload();
+};
+$('syncOffBtn').onclick = async () => {
+  if (!confirm('Sign out of sync? Your data stays in this browser and in your Google Drive.')) return;
+  await send({ type: 'syncSignOut' });
+  await renderSync();
+  status($('syncStatus'), 'Signed out. Your data stays in this browser and in your Google Drive.');
+};
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.syncState || ch.syncAccount)) renderSync(); });
+setInterval(renderSync, 30000);
+
 // ---------- updated on disk, but not reloaded ----------
 // This page is read from disk right away, while the background keeps running the old code until a reload.
 async function checkStale() {
@@ -504,4 +564,8 @@ checkStale();
   await initMonitor();
   await initLibrary();
   showTab(location.hash.slice(1));
+  await renderSync();
+  // Fetch what other browsers changed since the last sync.
+  const { syncAccount } = await chrome.storage.local.get('syncAccount');
+  if (syncAccount && SYNC_CLIENT_ID) syncAndReload();
 })();
