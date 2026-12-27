@@ -6,7 +6,8 @@ const DEFAULTS = {
   shortsPortrait: true,   // Shorts: try the 9:16 version (oar2) first
   hoverButton: true,      // ⬇ button on every thumbnail
   toolbar: true,          // toolbar on video/Shorts pages
-  outlier: true           // "x median" badge on a channel's Videos/Shorts tabs
+  outlier: true,          // "x median" badge on a channel's Videos/Shorts tabs
+  feedOutlier: true       // the same badge on home, search, and suggested videos
 };
 
 const getSettings = () => chrome.storage.sync.get(DEFAULTS);
@@ -114,16 +115,19 @@ async function saveFrame({ id, dataUrl, time }) {
   return { ok: true };
 }
 
-let bulkRunning = false;
+let bulkRunning = false, bulkStop = false, bulkLeft = 0;
 async function saveBulk({ items, page }) {
   if (bulkRunning) return { ok: false, error: 'Another bulk download is still running.' };
   bulkRunning = true;
+  bulkStop = false;
   const s = await getSettings();
   const folderName = clean(page, 60) || 'page';
   const rows = [['no', 'id', 'title', 'views', 'x_median', 'url', 'file']];
   let done = 0;
   try {
     for (const [i, it] of items.entries()) {
+      if (bulkStop) break;
+      bulkLeft = items.length - i;
       chrome.action.setBadgeText({ text: String(items.length - i) });
       chrome.action.setBadgeBackgroundColor({ color: '#c00' });
       const t = await bestThumb(it.id, it.isShort, s.shortsPortrait);
@@ -145,7 +149,7 @@ async function saveBulk({ items, page }) {
     bulkRunning = false;
     monBadge();
   }
-  return { ok: true, done, total: items.length };
+  return { ok: true, done, total: items.length, stopped: bulkStop };
 }
 
 async function saveText({ sub, id, title, channel, ext, text }) {
@@ -184,6 +188,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     thumb: saveThumb,
     frame: saveFrame,
     bulk: saveBulk,
+    bulkState: async () => ({ ok: true, left: bulkRunning ? bulkLeft : 0 }),
+    bulkStop: async () => { bulkStop = true; return { ok: true }; },
     details: m => fetchDetails(m.id).then(pr => ({ ok: true, pr })),
     stats: m => pageStats(m.id).then(r => ({ ok: true, ...r })),
     oembed: m => oembed(m.id).then(r => ({ ok: true, ...r })),
@@ -192,7 +198,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     // Where a file made by Studio should be saved (backup, library list).
     path: async m => ({ ok: true, path: buildPath(await getSettings(), m.sub, '', clean(m.file)) }),
     ...MON_HANDLERS,
-    ...LIB_HANDLERS
+    ...LIB_HANDLERS,
+    ...SCORE_HANDLERS
   }[msg?.type];
   if (!run) return false;
   run(msg).then(reply, e => reply({ ok: false, error: String(e?.message || e) }));
@@ -240,5 +247,5 @@ chrome.commands.onCommand.addListener(async cmd => {
   }
 });
 
-// Channel monitor + library (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
-if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'library.js');
+// Channel monitor, library, channel medians (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
+if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'library.js', 'score.js');

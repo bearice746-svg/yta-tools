@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YTA Tools",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "YouTube research tools: 1-click thumbnails, frames, info + tags, transcripts, bulk download, outlier badges, feed and title tests.",
   "icons": {
     "16": "icons/16.png",

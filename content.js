@@ -3,7 +3,7 @@
   if (window.__ytaContent) return;
   window.__ytaContent = true;
 
-  const DEFAULTS = { folder: 'YTA', perChannel: true, shortsPortrait: true, hoverButton: true, toolbar: true, outlier: true };
+  const DEFAULTS = { folder: 'YTA', perChannel: true, shortsPortrait: true, hoverButton: true, toolbar: true, outlier: true, feedOutlier: true };
   let S = { ...DEFAULTS };
   chrome.storage.sync.get(DEFAULTS).then(v => { S = v; refresh(); });
   chrome.storage.onChanged.addListener((ch, area) => {
@@ -249,6 +249,10 @@
   }
 
   function parseViews(text) {
+    // Newer layout: "1.7M" with "1y ago" on the next line, without the word "views". Checked first,
+    // because a description or title can also say something like "1 million views".
+    const c = text.match(/(?:^|\n)[ \t]*(\d[\d.,]*)([KMB])?[ \t]*\n+[^\n]{0,30}\bago\b/);
+    if (c) return Math.round(parseFloat(c[1].replace(/,/g, '')) * ({ K: 1e3, M: 1e6, B: 1e9 }[c[2]] || 1));
     const last = (re) => { let m = null; for (const x of text.matchAll(re)) m = x; return m; };
     const m = last(/(\d[\d.,]*)\s*(K|M|B|thousand|million|billion)?\s*views?\b/gi);
     if (m) return Math.round(parseFloat(m[1].replace(/,/g, '')) *
@@ -267,9 +271,25 @@
     return null;
   }
 
+  const clearBadges = () => document.querySelectorAll('.yta-badge').forEach(b => b.remove());
+
+  function setBadge(a, v, med, source, id) {
+    const r = v / med;
+    let b = a.querySelector(':scope > .yta-badge');
+    if (!b) { b = document.createElement('div'); makeHost(a); a.appendChild(b); }
+    // Only write when different, so the MutationObserver doesn't trigger endless rescans.
+    const cls = 'yta-badge ' + (r >= 3 ? 'hot' : r >= 1.5 ? 'good' : r < 0.5 ? 'low' : 'mid');
+    const txt = r < 0.1 ? '<0.1x' : (r >= 10 ? Math.round(r) : r.toFixed(1)) + 'x';
+    const tip = `${fmtNum(v)} views, median of ${source} = ${fmtNum(Math.round(med))}`;
+    if (b.className !== cls) b.className = cls;
+    if (b.textContent !== txt) b.textContent = txt;
+    if (b.title !== tip) b.title = tip;
+    if (b.dataset.id !== id) b.dataset.id = id;
+  }
+
   function scanOutliers() {
-    const on = S.outlier && GRID_RE.test(location.pathname);
-    if (!on) { document.querySelectorAll('.yta-badge').forEach(b => b.remove()); return; }
+    if (!GRID_RE.test(location.pathname)) return scanFeed();
+    if (!S.outlier) return clearBadges();
     const data = [];
     for (const el of document.querySelectorAll(ITEM_SEL)) {
       if (!isVisible(el)) continue;
@@ -280,19 +300,68 @@
     const med = median(data.map(d => d.v)) || 1;
     for (const { el, v } of data) {
       const a = thumbAnchor(el);
-      if (!a) continue;
-      const r = v / med;
-      let b = a.querySelector(':scope > .yta-badge');
-      if (!b) { b = document.createElement('div'); makeHost(a); a.appendChild(b); }
-      // Only write when different, so the MutationObserver doesn't trigger endless rescans.
-      const cls = 'yta-badge ' + (r >= 3 ? 'hot' : r >= 1.5 ? 'good' : r < 0.5 ? 'low' : 'mid');
-      const txt = r < 0.1 ? '<0.1x' : (r >= 10 ? Math.round(r) : r.toFixed(1)) + 'x';
-      const tip = `${fmtNum(v)} views, median of ${data.length} visible videos = ${fmtNum(Math.round(med))}`;
-      if (b.className !== cls) b.className = cls;
-      if (b.textContent !== txt) b.textContent = txt;
-      if (b.title !== tip) b.title = tip;
+      if (a) setBadge(a, v, med, `${data.length} visible videos`, parseVideo(a.href).id);
     }
   }
+
+  // Home, search, suggestions, subscriptions: every card is another channel, so the background looks up
+  // each channel's median. Only for cards on screen, one at a time.
+  const FEED_SEL = 'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, #secondary yt-lockup-view-model';
+  const feedOk = () => S.feedOutlier && (['/', '/results', '/watch'].includes(location.pathname) || location.pathname.startsWith('/feed/'));
+  const medians = new Map(); // "@handle" or video id -> { m, n }
+  let feedBusy = false, feedWait = 0;
+
+  function feedCards() {
+    // YouTube reuses cards for other videos: drop badges that belong to the previous one, also off screen.
+    for (const b of document.querySelectorAll('.yta-badge')) {
+      if (parseVideo(b.closest('a[href]')?.href || '')?.id !== b.dataset.id) b.remove();
+    }
+    const cards = [];
+    for (const el of document.querySelectorAll(FEED_SEL)) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
+      const a = thumbAnchor(el), v = a && parseVideo(a.href);
+      if (!v || v.isShort) continue;
+      const views = el.hasAttribute('data-yta-mock') ? null : parseViews(viewText(el));
+      if (views == null) { a.querySelector(':scope > .yta-badge')?.remove(); continue; }
+      const link = el.querySelector('a[href^="/@"], a[href^="/channel/UC"], a[href^="/c/"], a[href^="/user/"]')?.getAttribute('href') || '';
+      let path = link.match(/^\/(@[^/?#]+|(?:channel|c|user)\/[^/?#]+)/)?.[1] || '';
+      try { path = decodeURIComponent(path); } catch {}
+      cards.push({ a, id: v.id, views, path, key: path || v.id });
+    }
+    return cards;
+  }
+
+  async function scanFeed() {
+    if (!feedOk()) return clearBadges();
+    if (feedBusy) return;
+    feedBusy = true;
+    try {
+      while (feedOk() && !document.hidden) {
+        let next = null;
+        for (const c of feedCards()) { // read the page again each time: the user keeps scrolling
+          const med = medians.get(c.key);
+          if (med?.m) setBadge(c.a, c.views, med.m, `the channel's ${med.n} latest videos`, c.id);
+          else if (!med) next ??= c;
+        }
+        if (!next || Date.now() < feedWait) break;
+        const r = await send({ type: 'median', id: next.id, path: next.path });
+        if (r?.wait) { feedWait = Date.now() + r.wait; break; }
+        const med = r?.ok ? { m: r.m, n: r.n } : { m: null, n: 0 };
+        medians.set(next.key, med);
+        if (r?.path) medians.set(r.path, med);
+      }
+    } finally { feedBusy = false; }
+  }
+
+  // Not a debounce: on video pages something changes all the time, so that would never fire.
+  let feedTimer = 0;
+  function feedSoon() {
+    if (feedTimer || !feedOk()) return;
+    feedTimer = setTimeout(() => { feedTimer = 0; if (!GRID_RE.test(location.pathname)) scanFeed(); }, 1000);
+  }
+  window.addEventListener('scroll', feedSoon, { passive: true });
+  document.addEventListener('visibilitychange', feedSoon);
 
   // ---------- 6. collect videos on the page (for bulk download) ----------
   function pageName() {
@@ -669,11 +738,12 @@
   }
   let lastHref = location.href;
   setInterval(() => {
-    if (location.href !== lastHref) { lastHref = location.href; refresh(); }
+    if (location.href !== lastHref) { lastHref = location.href; clearBadges(); refresh(); }
   }, 800);
   new MutationObserver(() => {
     if (MOCK?.enabled) { clearTimeout(mockTimer); mockTimer = setTimeout(applyMock, 400); }
-    if (!S.outlier || !GRID_RE.test(location.pathname)) return;
+    if (!GRID_RE.test(location.pathname)) return feedSoon();
+    if (!S.outlier) return;
     clearTimeout(scanTimer);
     scanTimer = setTimeout(scanOutliers, 900);
   }).observe(document.documentElement, { childList: true, subtree: true });

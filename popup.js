@@ -1,4 +1,4 @@
-const DEFAULTS = { folder: 'YTA', perChannel: true, shortsPortrait: true, hoverButton: true, toolbar: true, outlier: true };
+const DEFAULTS = { folder: 'YTA', perChannel: true, shortsPortrait: true, hoverButton: true, toolbar: true, outlier: true, feedOutlier: true };
 const $ = id => document.getElementById(id);
 
 function parseVideo(url) {
@@ -119,8 +119,10 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
         delete btn.dataset.armed;
         btn.textContent = '⬇ Download all thumbnails on page';
         status(`Downloading ${c.items.length} thumbnail${c.items.length === 1 ? '' : 's'}... (you can close this popup; the icon shows how many are left)`);
+        $('bulkStop').hidden = false;
         const r = await chrome.runtime.sendMessage({ type: 'bulk', ...c });
-        r?.ok ? status(`Done: ${r.done}/${r.total} + _list.csv`) : status('Failed: ' + r?.error, false);
+        $('bulkStop').hidden = true;
+        r?.ok ? status(`${r.stopped ? 'Stopped' : 'Done'}: ${r.done}/${r.total} + _list.csv`) : status('Failed: ' + r?.error, false);
       }
     } catch (err) {
       status(String(err.message || err), false);
@@ -129,10 +131,22 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
     }
   });
 
+  // bulk download: can be stopped, also after the popup was closed and opened again
+  $('bulkStop').onclick = async () => {
+    $('bulkStop').hidden = true;
+    await chrome.runtime.sendMessage({ type: 'bulkStop' });
+    status('Stopping...');
+  };
+  chrome.runtime.sendMessage({ type: 'bulkState' }).then(r => {
+    if (!r?.left) return;
+    $('bulkStop').hidden = false;
+    status(`Bulk download running, ${r.left} left`);
+  }, () => {});
+
   // settings
   const s = await chrome.storage.sync.get(DEFAULTS);
   $('folder').value = s.folder;
-  for (const k of ['perChannel', 'shortsPortrait', 'hoverButton', 'toolbar', 'outlier']) {
+  for (const k of ['perChannel', 'shortsPortrait', 'hoverButton', 'toolbar', 'outlier', 'feedOutlier']) {
     $(k).checked = s[k];
     $(k).addEventListener('change', () => chrome.storage.sync.set({ [k]: $(k).checked }));
   }

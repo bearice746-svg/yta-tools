@@ -2,6 +2,8 @@
 
 A browser extension for YouTube research: download thumbnails in one click, save frames, copy video info + hidden tags, get transcripts, spot outlier videos, test thumbnails in the real feed, check where titles get cut off, monitor reference channels, and keep a library of saved ideas.
 
+![Outlier scores in YouTube search results](docs/search.jpg)
+
 Free, with no account, API key, or server. Everything runs in your own browser, and files are saved to your Downloads folder.
 
 ## Install
@@ -38,8 +40,9 @@ To build it from source instead, run `node build-firefox.js` (needs [Node.js](ht
 | **Info + tags** | Toolbar 📋 or popup | Copied as Markdown: title, link, channel, upload date, views (+ views/day), duration, category, **hidden tags**, description |
 | **Ref** | Toolbar ⭐ or popup | Saves the video to your Studio library with your note, and copies `ref: <link> <reason>` |
 | **Transcript** | Toolbar 📝 or popup | `YTA/transcript/<channel>/<title> [id].md` + copied: a timestamped version (by chapter) and plain text |
-| **Bulk download** | Popup → "Download all thumbnails on page" | Every thumbnail loaded on the page + `_list.csv` (id, title, views, multiple of median, url) |
+| **Bulk download** | Popup → "Download all thumbnails on page" (can be stopped halfway) | Every thumbnail loaded on the page + `_list.csv` (id, title, views, multiple of median, url) |
 | **Outlier badge** | Automatic on a channel's Videos / Shorts / Live tabs | A number such as "3.4x" = the video's views ÷ the median of the channel's visible videos. Red ≥3x, orange ≥1.5x |
+| **Outlier badge in the feed** | Automatic on home, search, suggestions, and subscriptions | The same number, compared with the median of that channel's latest videos (up to 30). Point at the badge to see the median |
 
 ## Studio
 Open it from the popup (Alt+Shift+Y) → **Studio**.
@@ -51,6 +54,8 @@ Open it from the popup (Alt+Shift+Y) → **Studio**.
 | **📡 Channel monitor** | Add reference channels. The extension checks their latest uploads every 2 hours. When a new video gets far more views than usual (default ≥3x the median), you get a notification and a red number on the icon |
 | **⭐ Library** | Every video you saved with ⭐, with its thumbnail, views, and multiple of the channel's median as they were when you saved it. Search, filter, sort, edit notes, copy as Markdown, or export a CSV |
 | **💾 Backup** | Saves your library, monitored channels, outliers, feed test, and settings to one file, and restores them |
+
+![The library of saved videos in Studio](docs/library.jpg)
 
 ### How the channel monitor works
 Example: channel A usually gets 10,000 views per video. Then a 2-day-old video reaches 50,000 views. That is 5x the usual, so it is added to the outlier list and you are notified.
@@ -67,17 +72,19 @@ Your data exists only in your browser, and removing the extension deletes it. Op
 Restoring adds what is missing and deletes nothing. If a video or channel is already there, the one in your browser is kept. Settings are replaced by the ones in the backup.
 
 ## Settings
-Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ button, toolbar, badges. Shortcuts can be changed at `chrome://extensions/shortcuts` (Firefox: `about:addons` → gear icon → **Manage Extension Shortcuts**).
+Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ button, toolbar, badges (channel tabs and feed separately). Shortcuts can be changed at `chrome://extensions/shortcuts` (Firefox: `about:addons` → gear icon → **Manage Extension Shortcuts**).
 
 ## Limitations
 - Outlier badges need YouTube's display language set to **English**.
 - The badge median is calculated from the videos already loaded on screen; scrolling further makes it more accurate.
 - Transcripts only work for videos with a "Show transcript" button. Shorts don't have one.
-- A saved video has no "x median" score if YouTube's channel feed is unavailable or lists too few similar uploads.
+- Feed badges appear one by one for the videos on screen, not for Shorts. To go easy on YouTube, the extension looks up at most 60 new channels per hour, remembers each for 3 days, and pauses for 10 minutes after an error. Each lookup loads one channel page, so turn the feed badges off in Settings if your data is limited.
+- An old video had more time to collect views than the channel's latest ones, so its feed score can look very high.
+- A saved video has no "x median" score if the channel has too few similar uploads or YouTube can't be reached.
 - YouTube changes its layout often. If a button goes missing, please open an issue.
 
 ## Privacy
-- No data is sent to any server other than YouTube's own (`youtube.com`, `i.ytimg.com`).
+- No data is sent to any server other than YouTube's own (`youtube.com`, `i.ytimg.com`). Channel lookups for feed badges are sent without your YouTube sign-in.
 - Settings, test variants, the channel list, and your library are stored in your browser's `chrome.storage`. Removing the extension removes that data too, unless you saved a backup.
 
 ## Permissions
@@ -91,7 +98,7 @@ Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ but
 | Access to `youtube.com`, `i.ytimg.com` | reading pages and thumbnail images |
 
 ## Files
-`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `fonts/` (Roboto, OFL license) · `icons/`
+`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `score.js` (channel medians) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `fonts/` (Roboto, OFL license) · `icons/`
 
 ## License
 MIT, see `LICENSE`. The Roboto font uses the SIL Open Font License 1.1 (`fonts/OFL.txt`).

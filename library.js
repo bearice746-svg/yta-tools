@@ -34,13 +34,16 @@ async function refImage(id, isShort) {
 // Views ÷ the median of the channel's other recent uploads of the same kind. null = unknown.
 async function refRatio({ id, isShort, channelId, views }) {
   if (!CHANNEL_ID.test(channelId || '') || !(views > 0)) return null;
+  let med = 0;
   try {
     const { entries } = await monFeed(channelId);
     const kind = entries.find(e => e.id === id)?.isShort ?? isShort;
     const others = entries.filter(e => e.id !== id && e.isShort === kind).map(e => e.views);
-    const med = others.length >= 3 ? monMedian(others) : 0;
-    return med > 0 ? Math.round(views / med * 100) / 100 : null;
-  } catch { return null; }
+    if (others.length >= 3) med = monMedian(others);
+  } catch {}
+  // The feed is down or lists too few: use the channel page.
+  if (!med) med = (await chanMedian('channel/' + channelId, isShort).catch(() => ({}))).m;
+  return med > 0 ? Math.round(views / med * 100) / 100 : null;
 }
 
 // Fills in missing views and the ratio. Runs after saving, because this can be slow.
