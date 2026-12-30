@@ -122,7 +122,7 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
         $('bulkStop').hidden = false;
         const r = await chrome.runtime.sendMessage({ type: 'bulk', ...c });
         $('bulkStop').hidden = true;
-        r?.ok ? status(`${r.stopped ? 'Stopped' : 'Done'}: ${r.done}/${r.total} + _list.csv`) : status('Failed: ' + r?.error, false);
+        r?.ok ? status(`${r.stopped ? 'Stopped' : 'Done'}: ${r.done}/${r.total} + _list.csv${r.failed ? ` (${r.failed} failed)` : ''}`) : status('Failed: ' + r?.error, false);
       }
     } catch (err) {
       status(String(err.message || err), false);

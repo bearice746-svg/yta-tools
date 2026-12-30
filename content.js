@@ -9,10 +9,11 @@
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area === 'local') {
       if (ch.mock) { MOCK = ch.mock.newValue || null; clearMock(); applyMock(); }
+      if (ch.refs) savedIds = idsOf(ch.refs.newValue);
       return;
     }
     for (const k in ch) if (k in S) S[k] = ch[k].newValue;
-    if (!S.hoverButton) document.querySelectorAll('.yta-dl').forEach(e => e.remove());
+    if (!S.hoverButton) document.querySelectorAll('.yta-dl, .yta-star').forEach(e => e.remove());
     refresh();
   });
 
@@ -84,34 +85,63 @@
     } else toast('Failed: ' + (r?.error || 'no response, reload the tab'), true);
   }
 
-  // The ⬇ button appears when hovering any thumbnail (home, search, channel, suggestions, Shorts).
+  // Which videos are in the Studio library, to show it on the ⭐ button.
+  const idsOf = refs => new Set((refs || []).map(r => r.id));
+  let savedIds = new Set();
+  chrome.storage.local.get('refs').then(r => { savedIds = idsOf(r.refs); });
+
+  // Saves a video without opening it. The background looks up its title, channel, and views.
+  async function doStar(v, btn) {
+    if (savedIds.has(v.id)) return toast('Already in your library');
+    if (btn.classList.contains('busy')) return;
+    btn.classList.add('busy');
+    const r = await send({ type: 'refAdd', ...v });
+    btn.classList.remove('busy');
+    if (!r?.ok) return toast('Not saved to library: ' + (r?.error || 'no response, reload the tab'), true);
+    savedIds.add(v.id);
+    markStar(btn);
+    toast('Saved to library. Add a note in Studio → Library.');
+  }
+
+  // YouTube reuses cards for other videos, so look at the link again each time.
+  function markStar(b) {
+    const saved = savedIds.has(parseVideo(b.closest('a[href]')?.href || '')?.id);
+    b.classList.toggle('saved', saved);
+    b.title = saved ? 'In your library (YTA)' : 'Save to library (YTA)';
+  }
+
+  // The ⬇ and ⭐ buttons appear when hovering any thumbnail (home, search, channel, suggestions, Shorts).
   const MEDIA = 'img, video, yt-image, yt-thumbnail-view-model';
   document.addEventListener('mouseover', e => {
     if (!S.hoverButton) return;
     const a = e.target.closest?.('a[href]');
-    if (!a || a.querySelector(':scope > .yta-dl')) return;
+    if (!a) return;
+    const star = a.querySelector(':scope > .yta-star');
+    if (star) return markStar(star);
     if (!parseVideo(a.href) || !a.querySelector(MEDIA)) return;
     const r = a.getBoundingClientRect();
     if (r.width < 100 || r.height < 56) return;
     makeHost(a);
-    const b = document.createElement('div');
-    b.className = 'yta-dl';
-    b.setAttribute('role', 'button');
-    b.title = 'Download thumbnail (YTA)';
-    b.textContent = '⬇';
-    a.appendChild(b);
+    for (const [cls, icon] of [['yta-dl', '⬇'], ['yta-star', '⭐']]) {
+      const b = document.createElement('div');
+      b.className = cls;
+      b.setAttribute('role', 'button');
+      b.textContent = icon;
+      a.appendChild(b);
+      if (cls === 'yta-star') markStar(b); else b.title = 'Download thumbnail (YTA)';
+    }
   }, { passive: true });
 
-  // Catch clicks on the button before YouTube can open the video.
+  // Catch clicks on the buttons before YouTube can open the video.
   for (const type of ['click', 'auxclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']) {
     window.addEventListener(type, e => {
-      const b = e.target.closest?.('.yta-dl');
+      const b = e.target.closest?.('.yta-dl, .yta-star');
       if (!b) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (type === 'click') {
         const v = parseVideo(b.closest('a[href]')?.href || '');
-        if (v) doThumb(v, b);
+        if (v) (b.classList.contains('yta-star') ? doStar : doThumb)(v, b);
       }
     }, true);
   }
@@ -248,19 +278,6 @@
     return (el.innerText || '') + '\n' + labels.join('\n');
   }
 
-  function parseViews(text) {
-    // Newer layout: "1.7M" with "1y ago" on the next line, without the word "views". Checked first,
-    // because a description or title can also say something like "1 million views".
-    const c = text.match(/(?:^|\n)[ \t]*(\d[\d.,]*)([KMB])?[ \t]*\n+[^\n]{0,30}\bago\b/);
-    if (c) return Math.round(parseFloat(c[1].replace(/,/g, '')) * ({ K: 1e3, M: 1e6, B: 1e9 }[c[2]] || 1));
-    const last = (re) => { let m = null; for (const x of text.matchAll(re)) m = x; return m; };
-    const m = last(/(\d[\d.,]*)\s*(K|M|B|thousand|million|billion)?\s*views?\b/gi);
-    if (m) return Math.round(parseFloat(m[1].replace(/,/g, '')) *
-      ({ k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9 }[(m[2] || '').toLowerCase()] || 1));
-    if (/no views/i.test(text)) return 0;
-    return null;
-  }
-
   const median = arr => {
     const s = [...arr].sort((a, b) => a - b), n = s.length;
     return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0;
@@ -287,20 +304,58 @@
     if (b.dataset.id !== id) b.dataset.id = id;
   }
 
-  function scanOutliers() {
+  // YouTube reuses cards for other videos: drop badges that belong to the previous one, also off screen.
+  function dropOldBadges() {
+    for (const b of document.querySelectorAll('.yta-badge')) {
+      if (parseVideo(b.closest('a[href]')?.href || '')?.id !== b.dataset.id) b.remove();
+    }
+  }
+
+  const medians = new Map(); // "@handle", "@handle/shorts", or video id -> { m, n }
+  let feedWait = 0;
+
+  // On a channel tab: the median of the channel's latest uploads of that kind, the same number the feed uses.
+  // null = unknown (too few uploads, or YouTube can't be asked right now).
+  const gridAsked = new Map();
+  async function gridMedian() {
+    const g = location.pathname.match(GRID_RE);
+    if (!g) return null;
+    let path = g[1];
+    try { path = decodeURIComponent(path); } catch {}
+    const tab = g[2], key = tab === 'videos' ? path : `${path}/${tab}`;
+    if (!medians.has(key) && !gridAsked.has(key)) {
+      if (Date.now() < feedWait) return null;
+      gridAsked.set(key, send({ type: 'median', path, tab }).then(r => {
+        gridAsked.delete(key);
+        if (r?.wait) feedWait = Date.now() + r.wait;
+        else medians.set(key, r?.ok ? { m: r.m, n: r.n } : { m: null, n: 0 });
+      }));
+    }
+    await gridAsked.get(key);
+    const med = medians.get(key);
+    return med?.m ? { ...med, what: { videos: 'videos', shorts: 'Shorts', streams: 'live streams' }[tab] } : null;
+  }
+
+  async function scanOutliers() {
     if (!GRID_RE.test(location.pathname)) return scanFeed();
     if (!S.outlier) return clearBadges();
+    const page = location.pathname;
+    const latest = await gridMedian();
+    if (location.pathname !== page || !S.outlier) return;
+    dropOldBadges();
     const data = [];
     for (const el of document.querySelectorAll(ITEM_SEL)) {
       if (!isVisible(el)) continue;
       const v = parseViews(viewText(el));
       if (v != null) data.push({ el, v });
     }
-    if (data.length < 6) return;
-    const med = median(data.map(d => d.v)) || 1;
+    // Without it, compare with the videos on screen. Sorted by Popular that median is too high, but it is all there is.
+    if (!latest && data.length < 6) return;
+    const med = latest?.m || median(data.map(d => d.v)) || 1;
+    const source = latest ? `the channel's ${latest.n} latest ${latest.what}` : `${data.length} visible videos`;
     for (const { el, v } of data) {
       const a = thumbAnchor(el);
-      if (a) setBadge(a, v, med, `${data.length} visible videos`, parseVideo(a.href).id);
+      if (a) setBadge(a, v, med, source, parseVideo(a.href).id);
     }
   }
 
@@ -308,14 +363,10 @@
   // each channel's median. Only for cards on screen, one at a time.
   const FEED_SEL = 'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, #secondary yt-lockup-view-model';
   const feedOk = () => S.feedOutlier && (['/', '/results', '/watch'].includes(location.pathname) || location.pathname.startsWith('/feed/'));
-  const medians = new Map(); // "@handle" or video id -> { m, n }
-  let feedBusy = false, feedWait = 0;
+  let feedBusy = false;
 
   function feedCards() {
-    // YouTube reuses cards for other videos: drop badges that belong to the previous one, also off screen.
-    for (const b of document.querySelectorAll('.yta-badge')) {
-      if (parseVideo(b.closest('a[href]')?.href || '')?.id !== b.dataset.id) b.remove();
-    }
+    dropOldBadges();
     const cards = [];
     for (const el of document.querySelectorAll(FEED_SEL)) {
       const box = el.getBoundingClientRect();
@@ -371,7 +422,8 @@
     return t || 'YouTube';
   }
 
-  function collect() {
+  async function collect() {
+    const latest = await gridMedian();
     const seen = new Set(), items = [];
     for (const a of document.querySelectorAll('a[href]')) {
       const v = parseVideo(a.href);
@@ -384,7 +436,7 @@
       items.push({ ...v, title, views: box ? parseViews(viewText(box)) : null });
     }
     if (GRID_RE.test(location.pathname)) {
-      const med = median(items.filter(i => i.views != null).map(i => i.views));
+      const med = latest?.m || median(items.filter(i => i.views != null).map(i => i.views));
       if (med) for (const i of items) if (i.views != null) i.ratio = +(i.views / med).toFixed(2);
     }
     return { items, page: pageName() };
@@ -622,7 +674,7 @@
       if (!i.classList.contains('yta-ov')) overlayImg(el, i, MOCK.avatar, 'avatar');
     }
     if (MOCK.views) {
-      const viewsRe = /view/i;
+      const viewsRe = /view|ditonton/i;
       const span = [...el.querySelectorAll('yt-content-metadata-view-model [aria-label]')].find(n => viewsRe.test(n.getAttribute('aria-label')))
         || el.querySelector('#metadata-line span.inline-metadata-item')
         || el.querySelector('[class*="SubheadPartText"]');
@@ -667,7 +719,7 @@
   for (const type of ['click', 'auxclick', 'mousedown', 'pointerdown', 'mouseup', 'pointerup']) {
     window.addEventListener(type, e => {
       const m = e.target.closest?.('[data-yta-mock]');
-      if (!m || e.target.closest('.yta-dl')) return;
+      if (!m || e.target.closest('.yta-dl, .yta-star')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (type === 'click') toast(`This is test thumbnail ${m.getAttribute('data-yta-mock')} (YTA)`);
@@ -729,7 +781,7 @@
       return true;
     }
     else if (m?.type === 'saveRef') { saveRef(m.note).then(reply); return true; }
-    else if (m?.type === 'collect') reply(collect());
+    else if (m?.type === 'collect') { collect().then(reply, e => reply({ ok: false, error: e.message })); return true; }
     else if (m?.type === 'getTranscript') {
       saveTranscript().then(t => reply({ ok: true, text: t.md, count: t.count, words: t.words }), e => reply({ ok: false, error: e.message }));
       return true;

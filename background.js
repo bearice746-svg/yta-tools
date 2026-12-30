@@ -13,13 +13,18 @@ const DEFAULTS = {
 const getSettings = () => chrome.storage.sync.get(DEFAULTS);
 
 // ---------- util ----------
+// A file or folder name that Chrome accepts. One bad character and it refuses the whole download ("Invalid filename"),
+// including the invisible ones inside emoji such as 🤷‍♂️ and in Arabic or Hebrew titles.
 const clean = (s, max = 100) =>
   String(s || '')
-    .replace(/[\u0000-\u001f<>:"/\\|?*~]+/g, ' ')
+    .replace(/[\p{Cf}\p{Cs}\p{Noncharacter_Code_Point}]+/gu, '')
+    .replace(/[\p{Cc}<>:"/\\|?*~]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max)
-    .replace(/^[.\s]+|[.\s]+$/g, '');
+    .replace(/[\ud800-\udbff]$/, '') // half an emoji, cut by the limit
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .replace(/^(con|prn|aux|nul|com\d|lpt\d)(?=\.|$)/i, '$1_'); // reserved by Windows, refused everywhere
 
 function buildPath(s, sub, channel, file) {
   const parts = String(s.folder || 'YTA').split(/[\\/]+/).map(p => clean(p, 60)).filter(Boolean);
@@ -123,7 +128,7 @@ async function saveBulk({ items, page }) {
   const s = await getSettings();
   const folderName = clean(page, 60) || 'page';
   const rows = [['no', 'id', 'title', 'views', 'x_median', 'url', 'file']];
-  let done = 0;
+  let done = 0, failed = 0;
   try {
     for (const [i, it] of items.entries()) {
       if (bulkStop) break;
@@ -131,11 +136,11 @@ async function saveBulk({ items, page }) {
       chrome.action.setBadgeText({ text: String(items.length - i) });
       chrome.action.setBadgeBackgroundColor({ color: '#c00' });
       const t = await bestThumb(it.id, it.isShort, s.shortsPortrait);
-      const file = `${String(i + 1).padStart(3, '0')} ${clean(it.title, 90) || it.id} [${it.id}].jpg`;
+      let file = `${String(i + 1).padStart(3, '0')} ${clean(it.title, 90) || it.id} [${it.id}].jpg`;
       try {
         await download(t.url, buildPath(s, 'thumbnail', folderName, file));
         done++;
-      } catch (e) { console.warn('failed', it.id, e); }
+      } catch (e) { console.warn('failed', it.id, e); failed++; file = ''; }
       rows.push([i + 1, it.id, it.title || '', it.views ?? '', it.ratio ?? '',
         (it.isShort ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + it.id, file]);
       await sleep(150);
@@ -149,7 +154,7 @@ async function saveBulk({ items, page }) {
     bulkRunning = false;
     monBadge();
   }
-  return { ok: true, done, total: items.length, stopped: bulkStop };
+  return { ok: true, done, failed, total: items.length, stopped: bulkStop };
 }
 
 async function saveText({ sub, id, title, channel, ext, text }) {

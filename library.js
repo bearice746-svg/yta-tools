@@ -42,7 +42,7 @@ async function refRatio({ id, isShort, channelId, views }) {
     if (others.length >= 3) med = monMedian(others);
   } catch {}
   // The feed is down or lists too few: use the channel page.
-  if (!med) med = (await chanMedian('channel/' + channelId, isShort).catch(() => ({}))).m;
+  if (!med) med = (await chanMedian('channel/' + channelId, isShort ? 'shorts' : 'videos').catch(() => ({}))).m;
   return med > 0 ? Math.round(views / med * 100) / 100 : null;
 }
 

@@ -40,11 +40,12 @@ To build it from source instead, run `node build-firefox.js` (needs [Node.js](ht
 | Shorts | automatic | 9:16 version (360x640); can be switched to 16:9 in Settings |
 | **Frame** | Toolbar 📷, popup, or **Alt+Shift+G** | `YTA/frame/<channel>/<title> [id] 01m23s.png`, at the resolution currently playing |
 | **Info + tags** | Toolbar 📋 or popup | Copied as Markdown: title, link, channel, upload date, views (+ views/day), duration, category, **hidden tags**, description |
+| **1-click save** | Hover any thumbnail → ⭐ button next to ⬇ | Saves the video to your Studio library without opening it. The button is green when the video is already there |
 | **Ref** | Toolbar ⭐ or popup | Saves the video to your Studio library with your note, and copies `ref: <link> <reason>` |
 | **Transcript** | Toolbar 📝 or popup | `YTA/transcript/<channel>/<title> [id].md` + copied: a timestamped version (by chapter) and plain text |
 | **Bulk download** | Popup → "Download all thumbnails on page" (can be stopped halfway) | Every thumbnail loaded on the page + `_list.csv` (id, title, views, multiple of median, url) |
-| **Outlier badge** | Automatic on a channel's Videos / Shorts / Live tabs | A number such as "3.4x" = the video's views ÷ the median of the channel's visible videos. Red ≥3x, orange ≥1.5x |
-| **Outlier badge in the feed** | Automatic on home, search, suggestions, and subscriptions | The same number, compared with the median of that channel's latest videos (up to 30). Point at the badge to see the median |
+| **Outlier badge** | Automatic on a channel's Videos / Shorts / Live tabs | A number such as "3.4x" = the video's views ÷ the median of the channel's latest uploads of the same kind (videos, Shorts, or live streams). It stays the same when you sort by Popular. Red ≥3x, orange ≥1.5x |
+| **Outlier badge in the feed** | Automatic on home, search, suggestions, and subscriptions | The same number for videos from any channel. Point at the badge to see the median |
 
 ## Studio
 Open it from the popup (Alt+Shift+Y) → **Studio**.
@@ -54,7 +55,7 @@ Open it from the popup (Alt+Shift+Y) → **Studio**.
 | **🧪 Feed test** | Add up to 5 thumbnail + title variants. Your cards appear on the **real YouTube** home page, search, suggestions, and channel tabs, among competing videos, so you can see which one stands out most. Only visible in your browser; nothing is uploaded |
 | **🔤 Title check** | Previews titles in 5 layouts (desktop home, search, suggestions, mobile home, Shorts shelf) using YouTube's font, and shows where each title gets cut off |
 | **📡 Channel monitor** | Add reference channels. The extension checks their latest uploads every 2 hours. When a new video gets far more views than usual (default ≥3x the median), you get a notification and a red number on the icon |
-| **⭐ Library** | Every video you saved with ⭐, with its thumbnail, views, and multiple of the channel's median as they were when you saved it. Search, filter, sort, edit notes, copy as Markdown, or export a CSV |
+| **⭐ Library** | Every video you saved with ⭐ (from a thumbnail, the toolbar, or the popup), with its thumbnail, views, and multiple of the channel's median as they were when you saved it. Search, filter, sort, edit notes, copy as Markdown, or export a CSV |
 | **☁️ Sync & backup** | Syncs your library, monitored channels, outliers, feed test, and settings across browsers through your own Google Drive, or saves them to a backup file and restores them |
 
 ![Title check: where a title gets cut off across five YouTube layouts](docs/title-check.jpg)
@@ -89,19 +90,19 @@ Your data lives in your browser (and in your Google Drive if you sync), and remo
 Restoring adds what is missing and deletes nothing. If a video or channel is already there, the one in your browser is kept. Settings are replaced by the ones in the backup.
 
 ## Settings
-Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ button, toolbar, badges (channel tabs and feed separately). Shortcuts can be changed at `chrome://extensions/shortcuts` (Firefox: `about:addons` → gear icon → **Manage Extension Shortcuts**).
+Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ and ⭐ buttons, toolbar, badges (channel tabs and feed separately). Shortcuts can be changed at `chrome://extensions/shortcuts` (Firefox: `about:addons` → gear icon → **Manage Extension Shortcuts**).
 
 ## Limitations
-- Outlier badges need YouTube's display language set to **English**.
-- The badge median is calculated from the videos already loaded on screen; scrolling further makes it more accurate.
+- Outlier badges need YouTube's display language set to **English** or **Indonesian**.
+- If a channel's latest videos can't be looked up, the badges on its tabs use the median of the videos on screen instead. Point at a badge to see which one was used.
 - Transcripts only work for videos with a "Show transcript" button. Shorts don't have one.
-- Feed badges appear one by one for the videos on screen, not for Shorts. To go easy on YouTube, the extension looks up at most 60 new channels per hour, remembers each for 3 days, and pauses for 10 minutes after an error. Each lookup loads one channel page, so turn the feed badges off in Settings if your data is limited.
+- Feed badges appear one by one for the videos on screen, not for Shorts. To go easy on YouTube, the extension looks up at most 60 new channels per hour, remembers each for 3 days, and pauses for 10 minutes after an error. Each lookup loads one channel page, so turn the badges off in Settings if your data is limited.
 - An old video had more time to collect views than the channel's latest ones, so its feed score can look very high.
 - A saved video has no "x median" score if the channel has too few similar uploads or YouTube can't be reached.
 - YouTube changes its layout often. If a button goes missing, please open an issue.
 
 ## Privacy
-- No data is sent to any server other than YouTube's own (`youtube.com`, `i.ytimg.com`) and, only if you sign in to sync, your own Google Drive (`googleapis.com`). Channel lookups for feed badges are sent without your YouTube sign-in.
+- No data is sent to any server other than YouTube's own (`youtube.com`, `i.ytimg.com`) and, only if you sign in to sync, your own Google Drive (`googleapis.com`). Channel lookups for badges are sent without your YouTube sign-in.
 - Settings, test variants, the channel list, and your library are stored in your browser's `chrome.storage`. Removing the extension removes that data too, unless you synced it or saved a backup.
 - Sync only asks Google for access to its own hidden app folder in your Drive. Full details: [PRIVACY.md](PRIVACY.md).
 
@@ -118,7 +119,7 @@ Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ but
 | Access to `www.googleapis.com` | syncing with your Google Drive, only after you sign in |
 
 ## Files
-`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `score.js` (channel medians) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `fonts/` (Roboto, OFL license) · `icons/`
+`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `score.js` (channel medians) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts on cards) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Roboto, OFL license) · `icons/`
 
 ## License
 MIT, see `LICENSE`. The Roboto font uses the SIL Open Font License 1.1 (`fonts/OFL.txt`).

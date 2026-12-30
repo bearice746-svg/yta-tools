@@ -1,7 +1,7 @@
 .yta-rel { position: relative !important; }
 
-/* ⬇ button on thumbnails */
-.yta-dl {
+/* ⬇ and ⭐ buttons on thumbnails */
+.yta-dl, .yta-star {
   position: absolute; top: 6px; left: 6px; z-index: 2147483000;
   width: 30px; height: 30px; border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
@@ -10,9 +10,11 @@
   cursor: pointer; opacity: 0; transition: opacity .15s, background .15s;
   box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
 }
-.yta-host:hover > .yta-dl { opacity: 1; }
-.yta-dl:hover { background: #cc0000; }
-.yta-dl.busy { opacity: 1; background: #555; cursor: progress; }
+.yta-star { left: 42px; }
+.yta-host:hover > .yta-dl, .yta-host:hover > .yta-star { opacity: 1; }
+.yta-dl:hover, .yta-star:hover { background: #cc0000; }
+.yta-dl.busy, .yta-star.busy { opacity: 1; background: #555; cursor: progress; }
+.yta-star.saved { background: #188038; }
 .yta-dl.done { opacity: 1; background: #188038; }
 
 /* outlier badge */
