@@ -108,3 +108,20 @@ test('reading YouTube: without sign-in, a pause after an error, and a limit per 
   await x.storage.session.set({ medPause: 0, nicheSearchLog: Array(x.NICHE_SEARCH_PER_HOUR).fill(Date.now()) });
   await assert.rejects(x.NICHE_HANDLERS.nicheSearch({ q: 'x', when: 'week' }), /enough for this hour/);
 });
+
+test('similar: what is searched, and only videos that share a word with the title', () => {
+  const { similarQuery, similarRank } = load(FILES, 'similarQuery, similarRank');
+  assert.equal(similarQuery('What Romans Did 😱 | #history #fyp (Worse!)'), 'What Romans Did Worse');
+  const r = plain(similarRank('What Ancient Romans Did for Fun', [{ id: 1, title: 'A Roman day, ANCIENT style' }, { id: 2, title: 'What did they do' }, { id: 3, title: 'Funny cats' }, { id: 4, title: 'The roman way' }]));
+  assert.deepEqual(r.map(v => [v.id, v.alike]), [[1, 2], [3, 1], [4, 1]]);
+});
+
+test('keywords: suggestions, questions, and what one search says', () => {
+  const { parseSuggest, kwQueries, KW_ASK, kwStats } = load(FILES, 'parseSuggest, kwQueries, KW_ASK, kwStats');
+  assert.deepEqual(plain(parseSuggest('window.google.ac.h(["a",[["Rome  Food",0],["caf\\u00e9",0,[512]]],{"q":1}])')), ['rome food', 'café']);
+  assert.deepEqual(plain(parseSuggest('<html>')), []);
+  assert.deepEqual([kwQueries('rome').length, kwQueries('rome')[0], kwQueries('rome').at(-1)], [34, 'rome', 'rome z']);
+  assert.deepEqual(['cara buat roti', 'how rome fell', 'whatever', 'caramel'].map(x => KW_ASK.test(x)), [true, true, false, false]);
+  const s = plain(kwStats({ channels: [c(1, 100, 50), c(2, 9e6, 50), c(3, null, 50)], videos: [v(1, 1, 700, 7, { title: 'Roman Foods' }), v(2, 2, 1000, 1, { title: 'Food' }), v(3, 3, 10, 700, { title: 'food of the romans' }), v(4, 4, 10, 1)] }, 'the roman food'));
+  assert.deepEqual([s.n, s.read, s.small, s.best, s.named, s.year], [4, 2, 1, 700, 2, 3]);
+});

@@ -7,8 +7,6 @@
 // It stays in this browser: inside refs, every look-up would count as a change and could undo an edit made elsewhere.
 // Each thumbnail is kept as it looked when saved, under its own key "refimg:<id>".
 
-const VIDEO_ID = /^[\w-]{11}$/;
-const CHANNEL_ID = /^UC[\w-]{22}$/;
 const DATA_IMG = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 
 // Shorts thumbnails can be large; a small copy is enough for the library and keeps backups small.

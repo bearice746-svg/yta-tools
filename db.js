@@ -5,6 +5,8 @@
 // channels: { id, title, handle, avatar, subs, count, med: { v, s, l }, last: { v, s, l }, at }
 //           med = median views per kind, null = too few uploads; last = ids of the latest uploads, newest first
 
+const VIDEO_ID = /^[\w-]{11}$/;
+const CHANNEL_ID = /^UC[\w-]{22}$/;
 const DB_MAX = 20000; // videos kept; the ones not seen for the longest time go first
 const KINDS = { videos: 'v', shorts: 's', streams: 'l' };
 

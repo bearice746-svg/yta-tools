@@ -947,7 +947,7 @@
         <div class="yta-tiles">${tile('ratio', 'Outlier score')}${tile('rate', 'Views per day')}${tile('views', 'Views')}${tile('med', 'Channel median')}</div>
         <div class="yta-acts">${button('ref', 'library', 'Save', "Save to the Studio library + copy 'ref: link reason'")}${button('thumb', 'download', 'Thumb', 'Download the highest-resolution thumbnail (Alt+Shift+D)')
           }${button('frame', 'frame', 'Frame', 'Save the current frame as PNG (Alt+Shift+G)')}${button('info', 'info', 'Info', 'Copy title, tags, description, views (Markdown)')
-          }${button('tx', 'transcript', 'Transcript', 'Get transcript: save .md + copy')}</div>
+          }${button('tx', 'transcript', 'Transcript', 'Get transcript: save .md + copy')}${button('similar', 'search', 'Similar', 'Find similar videos in Studio')}</div>
         <div class="yta-dimrow" title="Fades videos below this outlier score on home, search, and suggested videos">Dim below ${DIM.map(([n, t]) => `<button data-dim="${n}">${t}</button>`).join('')}</div>`;
       if (sessionStorage.getItem('yta-bar-min') === '1') bar.classList.add('min');
       bar.addEventListener('click', e => {
@@ -966,6 +966,7 @@
         else if (act === 'info') copyInfo();
         else if (act === 'ref') refClick(btn);
         else if (act === 'tx') transcriptClick(btn);
+        else if (act === 'similar') send({ type: 'openStudio', tab: 'similar/' + cur.id });
       });
       panel = null;
     }

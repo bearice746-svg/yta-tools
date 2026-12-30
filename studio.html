@@ -20,6 +20,8 @@
     <nav id="nav">
       <h2>Research</h2>
       <button data-tab="niche" title="Niche finder"><i data-icon="explore"></i><span>Niche finder</span></button>
+      <button data-tab="similar" title="Similar videos"><i data-icon="cards"></i><span>Similar videos</span></button>
+      <button data-tab="keywords" title="Keywords"><i data-icon="search"></i><span>Keywords</span></button>
       <button data-tab="explore" title="Seen on YouTube"><i data-icon="eye"></i><span>Seen on YouTube</span></button>
       <h2>Library</h2>
       <button data-tab="library" title="All saved"><i data-icon="library"></i><span>All saved</span><small id="libAll"></small></button>
@@ -40,11 +42,31 @@
   <!-- ================= NICHE FINDER ================= -->
   <main id="tab-niche" class="tab" hidden>
     <div class="head"><h1>Niche finder</h1><label class="row">Small channel <select id="nfSmall"><option value="10000">under 10K subscribers</option><option value="50000">under 50K subscribers</option><option value="100000">under 100K subscribers</option></select></label></div>
-    <form id="nfForm"><label class="find big"><i data-icon="search"></i><input id="nfTopic" placeholder="A topic, for example: ancient rome history" aria-label="Topic" maxlength="330"></label><button id="nfGo" class="pri">Research</button></form>
+    <form id="nfForm" class="ask"><label class="find big"><i data-icon="search"></i><input id="nfTopic" placeholder="A topic, for example: ancient rome history" aria-label="Topic" maxlength="330"></label><button id="nfGo" class="pri">Research</button></form>
     <p class="hint">Searches YouTube without your account, so what you watch has no effect. Takes about a minute per topic. Put commas between topics to compare up to 4.</p>
-    <div id="nfProgress" class="card" hidden><span id="nfStep" role="status"></span><progress id="nfBar" max="1" value="0" aria-label="Progress"></progress><button id="nfStop" type="button" class="small">Stop</button></div>
+    <div id="nfProgress" class="card working" hidden><span id="nfStep" class="step" role="status"></span><progress id="nfBar" max="1" value="0" aria-label="Progress"></progress><button id="nfStop" type="button" class="small">Stop</button></div>
     <div id="nfStatus" class="status"></div>
     <div id="nfReport"></div>
+  </main>
+
+  <!-- ================= SIMILAR VIDEOS ================= -->
+  <main id="tab-similar" class="tab" hidden>
+    <h1>Similar videos</h1>
+    <form id="svForm" class="ask"><label class="find big"><i data-icon="search"></i><input id="svLink" placeholder="Link of a video" aria-label="Link of a video"></label><button id="svGo" class="pri">Find similar</button></form>
+    <p class="hint">Searches YouTube for videos on the same idea, without your account, and scores each one against its own channel. Takes about half a minute.</p>
+    <div id="svProgress" class="card working" hidden><span id="svStep" class="step" role="status"></span><progress id="svBar" max="1" value="0" aria-label="Progress"></progress><button id="svStop" type="button" class="small">Stop</button></div>
+    <div id="svStatus" class="status"></div>
+    <div id="svReport"></div>
+  </main>
+
+  <!-- ================= KEYWORDS ================= -->
+  <main id="tab-keywords" class="tab" hidden>
+    <h1>Keywords</h1>
+    <form id="kwForm" class="ask"><label class="find big"><i data-icon="search"></i><input id="kwSeed" placeholder="A word or phrase, for example: ancient rome" aria-label="Word or phrase" maxlength="80"></label><button id="kwGo" class="pri">Find keywords</button></form>
+    <p class="hint">Lists what YouTube suggests when people type this. Then pick the ones to look into: who shows up for them, and how those videos do.</p>
+    <div id="kwProgress" class="card working" hidden><span id="kwStep" class="step" role="status"></span><progress id="kwBar" max="1" value="0" aria-label="Progress"></progress><button id="kwStop" type="button" class="small">Stop</button></div>
+    <div id="kwStatus" class="status"></div>
+    <div id="kwReport"></div>
   </main>
 
   <!-- ================= SEEN ON YOUTUBE ================= -->
@@ -288,5 +310,6 @@
   <script src="studio.js"></script>
   <script src="explore.js"></script>
   <script src="finder.js"></script>
+  <script src="research.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ const root = __dirname;
 const dist = path.join(root, 'dist');
 const out = path.join(dist, 'firefox');
 const FILES = ['background.js', 'monitor.js', 'db.js', 'folders.js', 'library.js', 'score.js', 'niche.js', 'auth.js', 'sync.js', 'views.js', 'icons.js', 'theme.js', 'content.js', 'content.css', 'page.js', 'popup.html', 'popup.css', 'popup.js',
-  'studio.html', 'studio.css', 'studio.js', 'explore.js', 'finder.js', 'fonts', 'icons', 'LICENSE'];
+  'studio.html', 'studio.css', 'studio.js', 'explore.js', 'finder.js', 'research.js', 'fonts', 'icons', 'LICENSE'];
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 // Firefox runs MV3 backgrounds as an event page, not a service worker.

@@ -1,8 +1,9 @@
-// YTA Studio: the niche finder page. Reads YouTube through the background (niche.js), counts here. Loaded after explore.js.
+// YTA Studio: the niche finder page, and what it shares with Similar videos and Keywords (research.js).
+// Reads YouTube through the background (niche.js), counts here. Loaded after explore.js.
 
-let niches = [], nicheOpenId = '', nicheRunning = null; // nicheRunning = { stop } while topics are being read
+let niches = [], nicheOpenId = '', nicheRunning = null; // nicheRunning = { stop } while something is being read: one research at a time
 let nicheSmall = +localStorage.getItem('yta-niche-small') || 50000, nicheShow = 'hits', nicheOrder = 'ratio', nicheSort = 'reach', nicheLimit = 40;
-let nicheVideos = new Map(); // id -> video of the open report, for the details panel
+let nicheVideos = new Map(), nicheChannels = new Map(); // videos (as shown) and channels of the open research page, by id, for the details panel
 
 const nicheLink = id => '#niche/' + encodeURIComponent(id);
 const pct = x => Math.round(x * 100) + '%';
@@ -17,7 +18,6 @@ async function openNiche(id) {
   await readNiches();
   renderNiche();
 }
-const nicheChannelOf = id => niches.find(n => n.id === nicheOpenId)?.channels.find(c => c.id === id);
 // By id, for the details panel and the save button.
 function saveNiche(id) {
   const v = nicheVideos.get(id);
@@ -28,7 +28,7 @@ function saveNiche(id) {
 async function runNiches(text) {
   const list = [...new Map(text.split(/[,\n]+/).map(q => [nicheId(q), q.replace(/\s+/g, ' ').trim().slice(0, 80)]).filter(x => x[0])).values()].slice(0, 4);
   if (!list.length) return nicheSay('Type a topic first.', true);
-  if (nicheRunning) return;
+  if (nicheRunning) return nicheSay('Something else is still being read. Wait for it, or stop it first.', true);
   const job = nicheRunning = { stop: false };
   nicheSay('');
   drawProgress('Starting...', 0);
@@ -54,12 +54,26 @@ async function runNiches(text) {
 }
 const ask = async m => { const r = await send(m); if (!r?.ok) throw new Error(r?.error || 'reload the extension'); return r; };
 
+// Reads channels one after another until something goes wrong. -> { read: Map of id -> channel, problem }
+async function readChannels(ids, job, progress) {
+  const read = new Map();
+  for (const [i, id] of ids.entries()) {
+    if (job.stop) break;
+    progress(`reading channel ${i + 1} of ${ids.length}`, i / ids.length);
+    try {
+      const { channel } = await ask({ type: 'nicheChannel', id });
+      if (channel) read.set(id, channel);
+    } catch (e) { return { read, problem: e.message }; }
+  }
+  return { read, problem: '' };
+}
+
 // Four searches, then the channels behind the videos. What was found before (up to 2 weeks ago) stays in the sample, so reading again
 // makes it larger; the same goes for a report that stopped halfway (partial).
 async function researchNiche(q, job, progress) {
   const id = nicheId(q), old = niches.find(n => n.id === id), keep = Date.now() - 14 * 864e5, whens = Object.keys(NICHE_SEARCHES);
   const before = (old?.videos || []).filter(v => v.at > keep);
-  let found = before, problem = '', missed = '', fresh = 0;
+  let found = before, missed = '', fresh = 0;
   for (const [i, when] of whens.entries()) {
     if (job.stop) break;
     progress('searching YouTube', i / whens.length * .12);
@@ -73,28 +87,23 @@ async function researchNiche(q, job, progress) {
   // Channels with a video from the past year first: those are the ones that count.
   const recent = v => v.p && v.at - v.p < 366 * 864e5, had = new Map((old?.channels || []).map(c => [c.id, c])), all = new Set(found.map(v => v.ch));
   const ids = [...new Set([...found].sort((a, b) => !!recent(b) - !!recent(a)).map(v => v.ch))].filter(ch => !had.has(ch) || had.get(ch).t < Date.now() - 3 * 864e5).slice(0, NICHE_CHANNELS);
-  let uploads = [];
-  for (const [i, ch] of ids.entries()) {
-    if (job.stop || problem) break;
-    progress(`reading channel ${i + 1} of ${ids.length}`, .12 + .88 * i / ids.length);
-    try {
-      const { channel } = await ask({ type: 'nicheChannel', id: ch });
-      if (!channel) continue;
-      uploads.push(...nicheUploads(channel, q));
-      const { up = [], ...c } = channel;
-      had.set(ch, { ...c, ups: up.map(v => [v.id, v.views, v.p || 0]) });
-    } catch (e) { problem = e.message; }
+  const uploads = [], { read, problem } = await readChannels(ids, job, (text, part) => progress(text, .12 + .88 * part));
+  for (const [ch, channel] of read) {
+    uploads.push(...nicheUploads(channel, q));
+    const { up = [], ...c } = channel;
+    had.set(ch, { ...c, ups: up.map(v => [v.id, v.views, v.p || 0]) });
   }
   await nicheSave({ id, q, at: Date.now(), partial: !!problem || !!missed || job.stop, off: old?.off || [], videos: nicheMerge(found, uploads), channels: [...had.values()].filter(c => all.has(c.id)) });
   return { problem, missed };
 }
 
-function drawProgress(text, part) {
-  $('nfProgress').hidden = text === undefined;
-  $('nfGo').disabled = text !== undefined;
+// at = the page: nf (niche finder), sv (similar videos), kw (keywords)
+function drawProgress(text, part, at = 'nf') {
+  $(at + 'Progress').hidden = text === undefined;
+  for (const p of ['nf', 'sv', 'kw']) $(p + 'Go').disabled = text !== undefined;
   if (text === undefined) return;
-  $('nfStep').textContent = text;
-  $('nfBar').value = part;
+  $(at + 'Step').textContent = text;
+  $(at + 'Bar').value = part;
 }
 
 // ---------- page ----------
@@ -104,6 +113,7 @@ function renderNiche() {
   $('nfSmall').value = String(nicheSmall);
   $('nfSmall').parentElement.hidden = !niches.length;
   nicheVideos = new Map();
+  nicheChannels = new Map((r?.channels || []).map(c => [c.id, c]));
   $('nfReport').innerHTML = r ? nicheReport(r) : nicheTable();
   if ($('nfSort')) $('nfSort').value = nicheOrder;
   renderSelection();
@@ -122,6 +132,7 @@ function nicheTable() {
       <td class="n"><button class="small" data-ndel="${esc(r.id)}">Delete</button></td></tr>`; }).join('')}</tbody></table></div><p class="hint">The small numbers are the likely range. Two topics whose ranges overlap may be just as good.</p>`;
 }
 
+const lowNote = v => v.low && v.ratio >= NICHE_HIT ? `<span class="warn" title="With so few views per video, one share or an ad already gives a huge score">Check it: the channel usually gets under ${NICHE_LOW} views</span>` : '';
 // What the numbers say, in words. Says nothing it can't back up.
 function nicheVerdict(s) {
   if (s.data === 'little' && s.judged >= 15 && s.small < s.judged * .3) return `Only ${s.small} of the ${s.judged} channels YouTube shows for this topic are small. That is too few to judge their chances, and a sign that larger channels fill it.`;
@@ -153,7 +164,7 @@ function nicheReport(r) {
       <select id="nfSort" aria-label="Sort"><option value="ratio">Highest score</option><option value="rate">Most views per day</option><option value="views">Most views</option><option value="published">Newest upload</option></select></div>
     <div class="grid">${list.slice(0, nicheLimit).map(v => videoCard(v, { save: true, lines: [esc(v.channel) + (v.subs != null ? ` · ${short(v.subs)} subs` : ''), `${short(v.views)} views${v.published ? ' · ' + ago(v.published) : ''}`,
       !v.topic ? '<span title="If this channel is mostly about other things, leave it out below">About something else</span>' : '',
-      v.low && v.ratio >= NICHE_HIT ? `<span class="warn" title="With so few views per video, one share or an ad already gives a huge score">Check it: the channel usually gets under ${NICHE_LOW} views</span>` : ''] })).join('') || `<p class="empty">${nicheShow === 'hits' ? `No channel under ${under} subscribers had a video at ${NICHE_HIT}x or more with ${fmt(NICHE_HIT_VIEWS)} views in the past year.` : 'None.'}</p>`}</div>
+      lowNote(v)] })).join('') || `<p class="empty">${nicheShow === 'hits' ? `No channel under ${under} subscribers had a video at ${NICHE_HIT}x or more with ${fmt(NICHE_HIT_VIEWS)} views in the past year.` : 'None.'}</p>`}</div>
     ${list.length > nicheLimit ? `<p><button data-nmore>Show more (${list.length - nicheLimit} left)</button></p>` : ''}
     <h2>The channels</h2><p class="hint">Leave out a channel that has nothing to do with the topic, and the numbers above are counted again.</p>
     <div class="tablebox"><table class="list"><thead><tr><th>Channel</th><th class="n">Subscribers</th><th class="n">Usual views</th><th class="n">Best score here</th><th class="n">Videos here</th><th></th></tr></thead><tbody>${
@@ -169,7 +180,7 @@ function nicheReport(r) {
 
 // ---------- events ----------
 $('nfForm').onsubmit = e => { e.preventDefault(); runNiches($('nfTopic').value); };
-$('nfStop').onclick = () => { if (nicheRunning) { nicheRunning.stop = true; $('nfStep').textContent = 'Stopping...'; } };
+for (const p of ['nf', 'sv', 'kw']) $(p + 'Stop').onclick = () => { if (nicheRunning) { nicheRunning.stop = true; $(p + 'Step').textContent = 'Stopping...'; } };
 $('nfSmall').onchange = e => { nicheSmall = +e.target.value; localStorage.setItem('yta-niche-small', nicheSmall); renderNiche(); };
 $('nfReport').addEventListener('change', e => { if (e.target.id === 'nfSort') { nicheOrder = e.target.value; renderNiche(); } });
 $('nfReport').addEventListener('click', async e => {

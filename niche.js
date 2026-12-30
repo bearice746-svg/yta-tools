@@ -1,4 +1,4 @@
-// YTA Tools: niche finder. Searches YouTube for a topic without your YouTube sign-in or cookies, reads the channels it finds,
+// YTA Tools: niche finder, similar videos, and keywords. Searches YouTube for a topic without your YouTube sign-in or cookies, reads the channels it finds,
 // and works out how the topic does. The background reads YouTube (NICHE_HANDLERS); Studio counts and keeps the reports.
 // Reports are apart from the "Seen on YouTube" collection (db.js): nothing you watched gets into them.
 // report: { id, q, at, partial, off: [channel ids left out], videos: [{ id, title, ch, channel, views, p, d, at, in: [where it was found] }],
@@ -15,6 +15,9 @@ const NICHE_SEARCH_PER_HOUR = 32, NICHE_SEARCH_GAP = 1500; // YouTube turns sear
 const NICHE_HIT = 3, NICHE_HIT_VIEWS = 5000; // a hit: 3x the channel's median, and 5,000 views or more
 const NICHE_REACH = 10000;                   // also counted: how many uploads get this many views, whatever the channel's median
 const NICHE_LOW = 300;                       // a median below this makes any score huge
+
+const KW_HOST = 'https://suggestqueries-clients6.youtube.com/*'; // YouTube's search suggestions; asked for when Keywords is first used
+const KW_CHECK = 8; // keywords looked up at once: one search each, plus the channels it shows
 
 const nicheId = q => String(q || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80);
 
@@ -48,6 +51,11 @@ function parseSearchPage(html, now = Date.now()) {
   return out;
 }
 
+// window.google.ac.h(["rome",[["rome history",0],...]]) -> the suggestions
+function parseSuggest(text) {
+  try { return JSON.parse(text.slice(text.indexOf('(') + 1, text.lastIndexOf(')')))[1].map(x => nicheId(Array.isArray(x) ? x[0] : x)).filter(Boolean); } catch { return []; }
+}
+
 // One page at a time, in the same queue as the badges and with the same pause after an error. -> the page, or '' when it is gone (404)
 function nicheFetch(url, search) {
   const p = medQueue.then(async () => {
@@ -74,14 +82,28 @@ function nicheFetch(url, search) {
 
 const NICHE_HANDLERS = {
   async nicheSearch({ q, when }) {
-    if (!nicheId(q) || !Object.hasOwn(NICHE_SEARCHES, when)) throw new Error('nothing to search for');
+    q = String(q || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120);
+    if (!q || !Object.hasOwn(NICHE_SEARCHES, when)) throw new Error('nothing to search for');
     if (when === 'week') nicheTidy().catch(() => {});
-    const read = async () => parseSearchPage(await nicheFetch('https://www.youtube.com/results?' + new URLSearchParams({ search_query: nicheId(q), sp: NICHE_SEARCHES[when], hl: 'en', persist_hl: '1' }), true));
+    const read = async () => parseSearchPage(await nicheFetch('https://www.youtube.com/results?' + new URLSearchParams({ search_query: q, sp: NICHE_SEARCHES[when], hl: 'en', persist_hl: '1' }), true));
     let videos = await read();
     // After many searches in a row YouTube now and then sends a page without results: wait a little, and ask once more.
     if (!videos) { await monSleep(5000); videos = await read(); }
     if (!videos) throw new Error('YouTube sent a page without results.');
     return { ok: true, videos };
+  },
+  async videoInfo({ id }) {
+    if (!VIDEO_ID.test(id || '')) throw new Error('not a YouTube video');
+    const d = await refDetails(id);
+    if (!d?.title) throw new Error('this video could not be read');
+    return { ok: true, video: { id, title: d.title, channel: d.channel || '', ch: d.channelId || '', views: d.views ?? null, at: Date.now(), ...(d.published ? { p: d.published } : {}) } };
+  },
+  // What YouTube suggests while someone types q, in its order.
+  async kwSuggest({ q }) {
+    const r = await fetch('https://suggestqueries-clients6.youtube.com/complete/search?' + new URLSearchParams({ client: 'youtube', ds: 'yt', gs_ri: 'youtube', hl: 'en', ie: 'utf-8', oe: 'utf-8', q: String(q).slice(0, 100) }),
+      { credentials: 'omit', signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('YouTube gave no suggestions (HTTP ' + r.status + ')');
+    return { ok: true, words: parseSuggest(await r.text()) };
   },
   // channel: null = gone, or its page could not be read. Read again after 3 days.
   async nicheChannel({ id }) {
@@ -145,13 +167,37 @@ function nicheMerge(...lists) {
 }
 const nicheHit = (views, med) => med > 0 && views >= NICHE_HIT * med && views >= NICHE_HIT_VIEWS;
 const nicheUploads = (c, q) => (c.up || []).map(v => ({ ...v, ch: c.id, channel: c.title, in: [nicheAbout(v.title, q) ? 'channel' : 'upload'] })).filter(v => v.in[0] === 'channel' || nicheHit(v.views, c.med));
+// A found video as Studio shows it. c = its channel, or undefined when it was not read.
+const nicheView = (v, c) => ({ ...dbView({ ...v, k: 'v' }, { title: c?.title || v.channel, subs: c?.subs, med: { v: c?.med } }), low: c?.med != null && c.med < NICHE_LOW, days: v.p ? (v.at - v.p) / 864e5 : null });
+
+// ---------- similar videos ----------
+// What to search for: the title without emoji, hashtags, and signs.
+const similarQuery = title => String(title).replace(/#\S+/g, ' ').replace(/[^\p{L}\p{M}\p{N}'’\s]+/gu, ' ').replace(/\s+/g, ' ').trim();
+// Keeps the videos that share a word with the title, and counts how many (alike). A search for a long title also brings videos about nothing of it.
+function similarRank(title, videos) {
+  const words = [...new Set(similarQuery(title).toLowerCase().split(' ').filter(w => w.length > 2 && !NICHE_STOP.has(w)).map(w => w.length > 4 ? w.replace(/s$/, '') : w))];
+  return videos.map(v => { const t = similarQuery(v.title).toLowerCase().split(' '); return { ...v, alike: words.filter(w => t.some(x => x.startsWith(w))).length }; }).filter(v => v.alike > 0);
+}
+
+// ---------- keywords ----------
+const KW_ASK = /^(how|why|what|when|where|who|which|is|are|can|does|do|did|will|should|cara|bagaimana|gimana|kenapa|mengapa|apa|apakah|siapa|kapan|dimana|berapa)\b/i;
+// What to type to get more suggestions: the word itself, questions, and the word followed by each letter.
+const kwQueries = seed => [seed, ...['how to', 'why', 'what', 'best', 'cara', 'kenapa', 'apa itu'].map(p => `${p} ${seed}`), ...'abcdefghijklmnopqrstuvwxyz'].map(x => x.length === 1 ? `${seed} ${x}` : x);
+// check = { videos, channels } of one search for the keyword. Only videos whose channel was read count for "small".
+function kwStats(check, word, small = 50000) {
+  const byId = new Map(check.channels.map(c => [c.id, c])), videos = check.videos.map(v => nicheView(v, byId.get(v.ch)));
+  const words = nicheId(word).split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w && !NICHE_STOP.has(w)), rates = videos.filter(v => v.rate != null).map(v => v.rate);
+  const read = videos.filter(v => v.subs != null), own = read.filter(v => v.subs < small);
+  const named = videos.filter(v => { const t = v.title.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u); return words.every(w => t.some(x => x.startsWith(w))); }).length;
+  return { videos, n: videos.length, rate: nicheMedian(rates), rateRange: nicheMedRange(rates), read: read.length, small: own.length, best: own.length ? Math.max(...own.map(v => v.views)) : null, named,
+    year: videos.filter(v => v.days != null && v.days < 366).length };
+}
+
+// ---------- niche report ----------
 // small = a channel is small below this many subscribers. A channel that was not read, or hides its subscribers, is never counted as small.
 function nicheStats(r, small = 50000) {
   const off = new Set(r.off), byId = new Map(r.channels.map(c => [c.id, c]));
-  const videos = r.videos.map(v => {
-    const c = byId.get(v.ch);
-    return { ...dbView({ ...v, k: 'v' }, { title: c?.title || v.channel, subs: c?.subs, med: { v: c?.med } }), low: c?.med != null && c.med < NICHE_LOW, off: off.has(v.ch), topic: v.in.some(x => x !== 'upload'), days: v.p ? (v.at - v.p) / 864e5 : null };
-  });
+  const videos = r.videos.map(v => ({ ...nicheView(v, byId.get(v.ch)), off: off.has(v.ch), topic: v.in.some(x => x !== 'upload') }));
   const on = videos.filter(v => !v.off && v.topic), fresh = on.filter(v => v.days != null && v.days <= 31), year = on.filter(v => v.days != null && v.days < 366);
   const isSmall = c => c?.subs != null && c.subs < small;
   // Only the past year: an old video had years to collect views, so its score says little.
@@ -199,8 +245,9 @@ function nicheIdeas(videos, q, max = 14) {
 let nicheOpen = null;
 function nicheConnect() {
   return nicheOpen ??= new Promise((ok, no) => {
-    const r = indexedDB.open('yta-niche', 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('reports', { keyPath: 'id' }); r.result.createObjectStore('channels', { keyPath: 'id' }); };
+    const r = indexedDB.open('yta-niche', 2);
+    // similar: { id, title, channel, ch, views, p, at, partial, videos, channels }; keywords: { id, q, at, words: [{ t, top }], checks: { word: { at, videos, channels } } }
+    r.onupgradeneeded = () => { for (const s of ['reports', 'channels', 'similar', 'keywords']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' }); };
     r.onsuccess = () => { r.result.onclose = r.result.onversionchange = () => { r.result.close(); nicheOpen = null; }; ok(r.result); };
     r.onerror = () => { nicheOpen = null; no(r.error); };
   });
@@ -213,11 +260,12 @@ async function nicheRun(store, mode, fn) {
     t.onerror = t.onabort = () => no(t.error || new Error('the reports could not be used'));
   });
 }
-const nicheAll = async () => (await nicheRun('reports', 'readonly', s => s.getAll())).sort((a, b) => b.at - a.at);
-async function nicheSave(r) {
-  await nicheRun('reports', 'readwrite', s => s.put(r));
-  for (const old of (await nicheAll()).slice(NICHE_KEEP)) await nicheDelete(old.id);
+// store = reports, similar, or keywords; the newest NICHE_KEEP of each are kept
+const nicheAll = async (store = 'reports') => (await nicheRun(store, 'readonly', s => s.getAll())).sort((a, b) => b.at - a.at);
+async function nicheSave(r, store = 'reports') {
+  await nicheRun(store, 'readwrite', s => s.put(r));
+  for (const old of (await nicheAll(store)).slice(NICHE_KEEP)) await nicheDelete(old.id, store);
 }
-const nicheDelete = id => nicheRun('reports', 'readwrite', s => s.delete(id));
+const nicheDelete = (id, store = 'reports') => nicheRun(store, 'readwrite', s => s.delete(id));
 // Channel numbers older than 3 days are read again anyway.
 const nicheTidy = () => nicheRun('channels', 'readwrite', s => { s.openCursor().onsuccess = e => { const c = e.target.result; if (c) { if (Date.now() - c.value.t > MED_TTL) c.delete(); c.continue(); } }; });

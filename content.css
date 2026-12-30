@@ -71,8 +71,8 @@ ytd-rich-item-renderer .ytLockupViewModelContentImage > .yta-badge { bottom: 18p
 #yta-bar .yta-tiles .hot { background: #d4002a; }
 #yta-bar .yta-tiles .good { background: #b35300; }
 #yta-bar .yta-tiles .hot *, #yta-bar .yta-tiles .good * { color: #fff; }
-#yta-bar .yta-acts { display: grid; grid-template-columns: repeat(5, minmax(64px, 1fr)); gap: 6px; }
-#yta-bar .yta-acts button { background: var(--up); border-radius: 12px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; }
+#yta-bar .yta-acts { display: grid; grid-template-columns: repeat(6, minmax(58px, 1fr)); gap: 5px; }
+#yta-bar .yta-acts button { background: var(--up); border-radius: 12px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0; font-size: 11.5px; }
 #yta-bar .yta-acts button:hover { background: var(--up2); }
 #yta-bar .yta-acts [data-act=ref] { background: #d4002a; color: #fff; }
 #yta-bar .yta-acts [data-act=ref]:hover { background: #b00023; }

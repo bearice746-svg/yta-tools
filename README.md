@@ -1,6 +1,6 @@
 # YTA Tools
 
-A browser extension for YouTube research: download thumbnails in one click, save frames, copy video info + hidden tags, get transcripts, spot outlier videos, test thumbnails in the real feed, check where titles get cut off, find out how a niche does, monitor reference channels, and keep a library of saved ideas.
+A browser extension for YouTube research: download thumbnails in one click, save frames, copy video info + hidden tags, get transcripts, spot outlier videos, test thumbnails in the real feed, check where titles get cut off, find out how a niche does, find similar videos and keywords, monitor reference channels, and keep a library of saved ideas.
 
 ![Outlier scores in YouTube search results](docs/search.jpg)
 
@@ -58,6 +58,8 @@ Open it from the popup (Alt+Shift+Y) → **Library**. It follows your browser's 
 | Tab | What it does |
 |---|---|
 | **Niche finder** | Type a topic, or several to compare. Searches YouTube without your account, reads the channels it finds, and shows how many views new videos get, how often uploads of small channels take off, how much the biggest channels take, and every video behind those numbers |
+| **Similar videos** | Paste a video's link, or click **Similar** in the research panel or in the details of a video. Finds videos on the same idea without your account, and scores each one against its own channel, so you see which versions of the idea worked |
+| **Keywords** | Type a word: lists the phrases YouTube suggests for it, often a few hundred, with a filter for questions. Pick up to 8 to look into: how many of the videos YouTube shows come from small channels, how many views they get, and how many have the keyword in the title |
 | **Seen on YouTube** | Search and filter the videos and channels YouTube showed you while you browsed: by score, views per day, channel size, age, and type. Good for finding one again, not for judging a niche, because they follow your own taste |
 | **Page of a channel** | Click a channel: subscribers, median views, uploads per month, how many of its latest uploads were hits, and a chart of them. Save it, monitor it, or see all its collected videos |
 | **Feed test** | Add up to 5 thumbnail + title variants. Your cards appear on the **real YouTube** home page, search, suggestions, and channel tabs, among competing videos, so you can see which one stands out most. Only visible in your browser; nothing is uploaded |
@@ -65,12 +67,16 @@ Open it from the popup (Alt+Shift+Y) → **Library**. It follows your browser's 
 | **Channel monitor** | Add reference channels. The extension checks their latest uploads every 2 hours. When a new video gets far more views than usual (default ≥3x the median), you get a notification and a red number on the icon |
 | **Library** | Every video and channel you saved. Videos show their views, views per day, and multiple of the channel's median as they were when you saved them, and how much the views grew since. Your folders are in the menu on the left. Search, filter by status, channel, or score, sort, or switch to a gallery of thumbnails only. Use **Select** to move, remove, download, or export several at once |
 | **Add by link** | Paste video, Shorts, or channel links to save them without opening them, straight into a folder if you like |
-| **Details of a video** | Click a video in Studio: its numbers, folders, note, and status (New idea, Planned, Made), and what to do next: put it in the feed test, check its title, search for similar videos, monitor its channel, or download the thumbnail. Ctrl+click opens it on YouTube |
+| **Details of a video** | Click a video in Studio: its numbers, folders, note, and status (New idea, Planned, Made), and what to do next: put it in the feed test, check its title, find similar videos, monitor its channel, or download the thumbnail. Ctrl+click opens it on YouTube |
 | **Sync & backup** | Syncs your library, monitored channels, outliers, feed test, and settings across browsers through your own Google Drive, or saves them to a backup file and restores them |
 
 ![Niche finder: three topics side by side, each number with its likely range](docs/niches.jpg)
 
 ![Niche finder: the report about one topic](docs/niche.jpg)
+
+![Similar videos: other takes on one idea, each scored against its own channel](docs/similar.jpg)
+
+![Keywords: YouTube's suggestions for a phrase, and what three of them look like](docs/keywords.jpg)
 
 ![Seen on YouTube: every video you came across, sorted by outlier score](docs/explore.jpg)
 
@@ -107,6 +113,24 @@ What to keep in mind:
 - There is no search volume and no RPM, because YouTube doesn't publish them.
 - Shorts and live streams are not counted. Reports stay in this browser: not synced, not in backups.
 
+### How Similar videos and Keywords work
+**Similar videos** searches YouTube for the video's title, once for any time and once for the past year, without your account. Videos that share no word with the title are dropped. Then it reads the channels behind the rest, about half a minute in all. A search mostly shows videos that did well, so it tells you which versions of an idea worked, not how likely yours is to work.
+
+**Keywords** asks YouTube's own suggestions for your word, for your word with question words, and for your word followed by each letter. The first time, your browser asks whether YTA Tools may read `suggestqueries-clients6.youtube.com`; everything else works without it. Looking into a keyword is one search plus the channels in it, about 15 seconds each.
+
+| Column | Meaning |
+|---|---|
+| **From small channels** | How many of the videos shown come from channels under 50,000 subscribers (the same setting as in the Niche finder), and the views of the best one |
+| **Videos shown get** | The middle one of their views per day, with its likely range |
+| **Say it in the title** | How many have every word of the keyword in the title. Few means hardly anyone aims at it |
+| **From the past year** | Few means mostly old videos |
+
+What to keep in mind:
+- **There is no search volume.** YouTube doesn't publish it. A suggestion means people type it, not how many do.
+- It is one search per keyword, and YouTube changes its results all the time: the same keyword can show 1 small channel now and 5 later. Trust big differences, not small ones. To judge a topic properly, click **Research niche**.
+- Suggestions depend on your country.
+- Both share the Niche finder's limits: at most 32 searches an hour (2 for similar videos, 1 per keyword, 4 per niche topic). The results stay in this browser: not synced, not in backups.
+
 ### Where "Seen on YouTube" gets its videos
 It starts empty and fills up while you browse YouTube. When a video gets its outlier badge, the extension keeps that video and the latest uploads of its channel, which it had already read for the badge.
 
@@ -124,7 +148,7 @@ Details:
 - Checks only run while the browser is open.
 
 ### Sync across browsers
-Open **Studio → Sync & backup → Sign in with Google** in each browser where you use YTA Tools (Chrome, Edge, Firefox, and others), with the same Google account. Your library, monitored channels, outliers, feed test, and settings then stay the same everywhere. "Seen on YouTube" and niche reports are not synced.
+Open **Studio → Sync & backup → Sign in with Google** in each browser where you use YTA Tools (Chrome, Edge, Firefox, and others), with the same Google account. Your library, monitored channels, outliers, feed test, and settings then stay the same everywhere. "Seen on YouTube" and the results of Niche finder, Similar videos, and Keywords are not synced.
 
 - Data goes straight from your browser to a hidden app folder in **your own** Google Drive. YTA Tools can only see that folder, not your other files, and there is no YTA Tools server. See [PRIVACY.md](PRIVACY.md).
 - It syncs a few seconds after each change, every 30 minutes, and when you open Studio, while the browser is open.
@@ -152,7 +176,7 @@ Studio → **Settings** (or the icon at the top of the popup): theme, research p
 - Transcripts only work for videos with a "Show transcript" button. Shorts don't have one.
 - Feed badges appear one by one for the videos on screen, not for Shorts. To go easy on YouTube, the extension looks up at most 60 new channels per hour, remembers each for 3 days, and pauses for 10 minutes after an error. The research panel uses the same lookups. Each one loads one channel page, so turn the badges and the panel off in Settings if your data is limited.
 - An old video had more time to collect views than the channel's latest ones, so its feed score can look very high.
-- Views per day on YouTube's cards and in "Seen on YouTube" and the Niche finder is an estimate, often on the high side for videos of 1 to 2 months or years, because YouTube only says "1 month ago" there. The research panel and the library use the exact upload date. Videos you saved before version 1.7.0 get theirs a few at a time, whenever you open Studio.
+- Views per day on YouTube's cards and in "Seen on YouTube", Niche finder, Similar videos, and Keywords is an estimate, often on the high side for videos of 1 to 2 months or years, because YouTube only says "1 month ago" there. The research panel and the library use the exact upload date. Videos you saved before version 1.7.0 get theirs a few at a time, whenever you open Studio.
 - Shorts have no upload date and views per day in "Seen on YouTube", because YouTube doesn't show their age on the channel page.
 - "Views since you saved it" is looked up at most once a day per video, for the 20 videos looked up longest ago each time you open Studio.
 - The research panel has no numbers on Shorts pages; open the popup to see them.
@@ -160,24 +184,25 @@ Studio → **Settings** (or the icon at the top of the popup): theme, research p
 - YouTube changes its layout often. If a button goes missing, please open an issue.
 
 ## Privacy
-- No data is sent to any server other than YouTube's own (`youtube.com`, `i.ytimg.com`) and, only if you sign in to sync, your own Google Drive (`googleapis.com`). Channel lookups for badges are sent without your YouTube sign-in.
-- Settings, test variants, the channel list, and your library are stored in your browser's `chrome.storage`, and "Seen on YouTube" and niche reports in its IndexedDB. Removing the extension removes that data too, unless you synced it or saved a backup.
+- No data is sent to any server other than YouTube's own (`youtube.com` and its suggestions, `i.ytimg.com`) and, only if you sign in to sync, your own Google Drive (`googleapis.com`). Channel lookups for badges are sent without your YouTube sign-in.
+- Settings, test variants, the channel list, and your library are stored in your browser's `chrome.storage`, and "Seen on YouTube" and research results in its IndexedDB. Removing the extension removes that data too, unless you synced it or saved a backup.
 - Sync only asks Google for access to its own hidden app folder in your Drive. Full details: [PRIVACY.md](PRIVACY.md).
 
 ## Permissions
 | Permission | Used for |
 |---|---|
 | `downloads` | saving thumbnails, frames, transcripts, library lists, and backups |
-| `storage`, `unlimitedStorage` | settings, test variant images, the monitored channel list, your library, "Seen on YouTube", niche reports |
+| `storage`, `unlimitedStorage` | settings, test variant images, the monitored channel list, your library, "Seen on YouTube", research results |
 | `contextMenus` | the "Download thumbnail" right-click menu |
 | `activeTab`, `clipboardWrite` | reading the open tab, copying info |
 | `alarms`, `notifications` | scheduling channel monitor checks and sync, and showing monitor notifications |
 | `identity` | the Google sign-in window for sync |
 | Access to `youtube.com`, `i.ytimg.com` | reading pages and thumbnail images |
+| Access to `suggestqueries-clients6.youtube.com` (optional) | YouTube's suggestions in Keywords. Asked the first time you use it |
 | Access to `www.googleapis.com` | syncing with your Google Drive, only after you sign in |
 
 ## Files
-`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `folders.js` (library folders) · `score.js` (channel pages and medians) · `db.js` (the "Seen on YouTube" collection) · `niche.js` (niche finder: reading and counting) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts and ages on cards) · `icons.js` · `theme.js` (light and dark) · `content.js` + `content.css` (buttons, research panel, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `finder.js` (niche finder page) · `explore.js` (Seen on YouTube and channel pages in Studio) · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Roboto, OFL license) · `icons/`
+`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `folders.js` (library folders) · `score.js` (channel pages and medians) · `db.js` (the "Seen on YouTube" collection) · `niche.js` (niche finder, similar videos, keywords: reading and counting) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts and ages on cards) · `icons.js` · `theme.js` (light and dark) · `content.js` + `content.css` (buttons, research panel, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `finder.js` (niche finder page) · `research.js` (Similar videos and Keywords pages) · `explore.js` (Seen on YouTube and channel pages in Studio) · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Roboto, OFL license) · `icons/`
 
 ## License
 MIT, see `LICENSE`. The Roboto font uses the SIL Open Font License 1.1 (`fonts/OFL.txt`).
