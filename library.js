@@ -1,5 +1,6 @@
 // YTA Tools: saved ideas library (⭐ Save ref) and restoring a backup.
-// storage.local "refs": [{ id, isShort, title, channel, views, ratio, note, savedAt, folders }], newest first.
+// storage.local "refs": [{ id, isShort, title, channel, views, ratio, note, savedAt, published, folders }], newest first.
+// published = upload time; missing = not looked up yet (saved before 1.7.0), null = the video is gone.
 // Each thumbnail is kept as it looked when saved, under its own key "refimg:<id>".
 
 const VIDEO_ID = /^[\w-]{11}$/;
@@ -48,30 +49,31 @@ async function refRatio({ id, isShort, channelId, views }) {
 
 // Fills in missing views and the ratio. Runs after saving, because this can be slow.
 async function refFillIn(v) {
-  if (!v.views || !v.channelId) {
+  if (!v.views || !v.channelId || v.published === undefined) {
     const p = await pageStats(v.id).catch(() => ({}));
-    v = { ...v, views: v.views || p.views || null, channelId: v.channelId || p.channelId };
+    v = { ...v, views: v.views || p.views || null, channelId: v.channelId || p.channelId, published: v.published ?? p.published };
   }
-  const ratio = await refRatio(v);
+  const ratio = v.ratio ?? await refRatio(v);
   await dataLock(async () => {
     const { refs = [] } = await chrome.storage.local.get('refs');
     const r = refs.find(x => x.id === v.id);
     if (!r) return;
     r.views ??= v.views;
     r.ratio ??= ratio;
+    if (r.published === undefined && v.published !== undefined) r.published = v.published;
     await chrome.storage.local.set({ refs });
   });
 }
 
 async function refDetails(id) {
   try {
-    const d = (await fetchDetails(id)).videoDetails;
-    return { title: d.title, channel: d.author, channelId: d.channelId, views: +d.viewCount || null };
+    const pr = await fetchDetails(id), d = pr.videoDetails;
+    return { title: d.title, channel: d.author, channelId: d.channelId, views: +d.viewCount || null, published: publishedOf(pr) };
   } catch { return oembed(id); }
 }
 
 const LIB_HANDLERS = {
-  // info = what the caller already knows: { title, channel, channelId, views, ratio }
+  // info = what the caller already knows: { title, channel, channelId, views, ratio, published }
   async refAdd({ id, isShort, note, info }) {
     if (!VIDEO_ID.test(id || '')) throw new Error('not a YouTube video');
     // Already saved: only the note changes; title, views and thumbnail stay as they were when saved.
@@ -94,12 +96,42 @@ const LIB_HANDLERS = {
     const updated = await dataLock(async () => {
       const { refs = [] } = await chrome.storage.local.get('refs');
       const updated = update(refs);
-      if (!updated) refs.unshift({ id, isShort: !!isShort, title: d.title, channel: d.channel || '', views: d.views ?? null, ratio: d.ratio ?? null, note: note || '', savedAt: Date.now() });
+      if (!updated) refs.unshift({ id, isShort: !!isShort, title: d.title, channel: d.channel || '', views: d.views ?? null, ratio: d.ratio ?? null, note: note || '', savedAt: Date.now(), ...(d.published ? { published: d.published } : {}) });
       await chrome.storage.local.set(!updated && img ? { refs, ['refimg:' + id]: img } : { refs });
       return updated;
     });
-    if (!updated && d.ratio == null) refFillIn({ ...d, id, isShort });
+    if (!updated && (d.ratio == null || !d.published)) refFillIn({ ...d, id, isShort });
     return { ok: true, updated };
+  },
+  // Studio's "Add by link": a video link or ID, and optionally a folder to put it in.
+  async refLink({ link, folder }) {
+    const text = String(link || '').trim();
+    let v = VIDEO_ID.test(text) ? { id: text, isShort: false } : null;
+    if (!v) try {
+      const u = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text);
+      if (/(^|\.)(youtube\.com|youtu\.be)$/.test(u.hostname)) v = parseVideo(u.href);
+    } catch {}
+    if (!v) throw new Error('not a YouTube video link');
+    const r = await LIB_HANDLERS.refAdd(v);
+    if (folderName(folder)) await LIB_HANDLERS.refFolders({ ids: [v.id], add: [folder] });
+    return { ...r, id: v.id };
+  },
+  // Looks up the upload date of videos saved before 1.7.0. Stops when YouTube can't be read; a later call tries again.
+  async refDates({ ids }) {
+    const found = {};
+    let stopped = false;
+    for (const id of ids.filter(id => VIDEO_ID.test(id)).slice(0, 5)) {
+      const { published } = await pageStats(id).catch(() => ({}));
+      if (published === undefined) { stopped = true; break; }
+      found[id] = published;
+      await sleep(700);
+    }
+    if (Object.keys(found).length) await dataLock(async () => {
+      const { refs = [] } = await chrome.storage.local.get('refs');
+      for (const r of refs) if (r.published === undefined && Object.hasOwn(found, r.id)) r.published = found[r.id];
+      await chrome.storage.local.set({ refs });
+    });
+    return { ok: true, stopped };
   },
   refNote: ({ id, note }) => dataLock(async () => {
     const { refs = [] } = await chrome.storage.local.get('refs');
@@ -158,7 +190,7 @@ const LIB_HANDLERS = {
     }));
     const newRefs = list(data.refs).filter(r => VIDEO_ID.test(r.id)).map(r => ({
       id: r.id, isShort: !!r.isShort, title: str(r.title) || r.id, channel: str(r.channel), views: num(r.views), ratio: num(r.ratio),
-      note: str(r.note, 5000), savedAt: num(r.savedAt) || Date.now(),
+      note: str(r.note, 5000), savedAt: num(r.savedAt) || Date.now(), ...(num(r.published) ? { published: r.published } : {}),
       folders: folderChange(null, foldersOf(r).map(folderName).filter(Boolean), [], [])
     }));
     const m = data.mock || {};

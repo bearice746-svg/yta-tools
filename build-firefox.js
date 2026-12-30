@@ -7,7 +7,7 @@ const { spawnSync } = require('child_process');
 const root = __dirname;
 const dist = path.join(root, 'dist');
 const out = path.join(dist, 'firefox');
-const FILES = ['background.js', 'monitor.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js', 'views.js', 'content.js', 'content.css', 'page.js', 'popup.html', 'popup.css', 'popup.js',
+const FILES = ['background.js', 'monitor.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js', 'views.js', 'icons.js', 'theme.js', 'content.js', 'content.css', 'page.js', 'popup.html', 'popup.css', 'popup.js',
   'studio.html', 'studio.css', 'studio.js', 'fonts', 'icons', 'LICENSE'];
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
@@ -27,11 +27,11 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 for (const f of FILES) fs.cpSync(path.join(root, f), path.join(out, f), { recursive: true });
 // The shortcut settings live somewhere else in Firefox.
-const popup = path.join(out, 'popup.html');
-const html = fs.readFileSync(popup, 'utf8');
+const page = path.join(out, 'studio.html');
+const html = fs.readFileSync(page, 'utf8');
 const hint = 'Change them at chrome://extensions/shortcuts';
-if (!html.includes(hint)) throw new Error('shortcut hint not found in popup.html');
-fs.writeFileSync(popup, html.replace(hint, 'Change them in about:addons → gear icon → Manage Extension Shortcuts'));
+if (!html.includes(hint)) throw new Error('shortcut hint not found in studio.html');
+fs.writeFileSync(page, html.replace(hint, 'Change them in about:addons → gear icon → Manage Extension Shortcuts'));
 fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 
 // manifest.json must sit at the top level of the ZIP.

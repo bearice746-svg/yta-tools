@@ -7,7 +7,8 @@ const DEFAULTS = {
   hoverButton: true,      // ⬇ button on every thumbnail
   toolbar: true,          // toolbar on video/Shorts pages
   outlier: true,          // "x median" badge on a channel's Videos/Shorts tabs
-  feedOutlier: true       // the same badge on home, search, and suggested videos
+  feedOutlier: true,      // the same badge on home, search, and suggested videos
+  theme: 'auto'           // Studio and popup: auto, light, or dark
 };
 
 const getSettings = () => chrome.storage.sync.get(DEFAULTS);
@@ -168,12 +169,15 @@ async function saveText({ sub, id, title, channel, ext, text }) {
   return { ok: true, file };
 }
 
-// Views + channel from the watch page. The player data of Shorts has no view count.
+// Views, channel, and upload date from the watch page. The player data of Shorts has no view count.
+// published: undefined = could not be read this time, null = this video is gone.
 async function pageStats(id) {
   const html = await (await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, { credentials: 'include', signal: AbortSignal.timeout(15000) })).text();
   return {
     views: +(html.match(/"originalViewCount":"(\d+)"/)?.[1] || 0) || null,
-    channelId: html.match(/"channelId":"(UC[\w-]{22})"/)?.[1] || ''
+    channelId: html.match(/"channelId":"(UC[\w-]{22})"/)?.[1] || '',
+    published: Date.parse(html.match(/"(?:publishDate|uploadDate)":"([^"]+)"/)?.[1])
+      || (/"playabilityStatus":\{"status":"ERROR"/.test(html) ? null : undefined)
   };
 }
 
@@ -186,6 +190,11 @@ async function fetchDetails(id) {
   if (!pr.videoDetails) throw new Error(pr.playabilityStatus?.reason || 'video data is empty');
   return pr;
 }
+
+const publishedOf = pr => {
+  const mf = pr.microformat?.playerMicroformatRenderer || {};
+  return Date.parse(mf.publishDate || mf.uploadDate) || undefined;
+};
 
 // ---------- messages from content script / popup ----------
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {

@@ -35,28 +35,33 @@ To build it from source instead, run `node build-firefox.js` (needs [Node.js](ht
 ## Features
 | Feature | How | Result |
 |---|---|---|
-| **1-click thumbnail** | Hover any thumbnail (home, search, channel, suggestions, Shorts) → ⬇ button in the top left corner | `Downloads/YTA/thumbnail/<channel>/<title> [id].jpg`, highest available resolution (1280x720 → SD → HQ) |
-| Thumbnail of the open video | Toolbar beside the video, popup, **Alt+Shift+D**, or right-click a video link → "Download thumbnail (YTA)" | same |
+| **1-click thumbnail** | Hover any thumbnail (home, search, channel, suggestions, Shorts) → download button in the top left corner | `Downloads/YTA/thumbnail/<channel>/<title> [id].jpg`, highest available resolution (1280x720 → SD → HQ) |
+| Thumbnail of the open video | Research panel, popup, **Alt+Shift+D**, or right-click a video link → "Download thumbnail (YTA)" | same |
 | Shorts | automatic | 9:16 version (360x640); can be switched to 16:9 in Settings |
-| **Frame** | Toolbar 📷, popup, or **Alt+Shift+G** | `YTA/frame/<channel>/<title> [id] 01m23s.png`, at the resolution currently playing |
-| **Info + tags** | Toolbar 📋 or popup | Copied as Markdown: title, link, channel, upload date, views (+ views/day), duration, category, **hidden tags**, description |
-| **1-click save** | Hover any thumbnail → ⭐ button next to ⬇ | Saves the video to your Studio library without opening it, then lets you pick a folder. The button is green when the video is already there; click it again to change its folders |
-| **Ref** | Toolbar ⭐ or popup | Saves the video to your Studio library with your note, and copies `ref: <link> <reason>` |
-| **Transcript** | Toolbar 📝 or popup | `YTA/transcript/<channel>/<title> [id].md` + copied: a timestamped version (by chapter) and plain text |
-| **Bulk download** | Popup → "Download all thumbnails on page" (can be stopped halfway) | Every thumbnail loaded on the page + `_list.csv` (id, title, views, multiple of median, url) |
-| **Outlier badge** | Automatic on a channel's Videos / Shorts / Live tabs | A number such as "3.4x" = the video's views ÷ the median of the channel's latest uploads of the same kind (videos, Shorts, or live streams). It stays the same when you sort by Popular. Red ≥3x, orange ≥1.5x |
+| **Frame** | Research panel, popup, or **Alt+Shift+G** | `YTA/frame/<channel>/<title> [id] 01m23s.png`, at the resolution currently playing |
+| **Info + tags** | Research panel or popup | Copied as Markdown: title, link, channel, upload date, views (+ views/day), duration, category, **hidden tags**, description |
+| **1-click save** | Hover any thumbnail → save button next to download | Saves the video to your Studio library without opening it, then lets you write a note and pick a folder. The button is red when the video is already there; click it again to change its note and folders |
+| **Research panel** | Automatic beside every video | The video's outlier score, views per day, views, and the channel's median, with buttons for everything below. Click **YTA** to hide it |
+| **Save with a reason** | **Save** in the research panel or popup | Saves the video to your Studio library and copies `ref: <link>`. Type why it is interesting and press Enter: the note is saved, and `ref: <link> <reason>` is copied |
+| **Transcript** | Research panel or popup | `YTA/transcript/<channel>/<title> [id].md` + copied: a timestamped version (by chapter) and plain text |
+| **Bulk download** | Popup → **All thumbnails** (can be stopped halfway) | Every thumbnail loaded on the page + `_list.csv` (id, title, views, multiple of median, url) |
+| **Outlier badge** | Automatic on a channel's Videos / Shorts / Live tabs | A number such as "3.4x" = the video's views ÷ the median of the channel's latest uploads of the same kind (videos, Shorts, or live streams). It stays the same when you sort by Popular. Red ≥3x, orange ≥1.5x. Next to it: about how many views the video got per day since the upload |
 | **Outlier badge in the feed** | Automatic on home, search, suggestions, and subscriptions | The same number for videos from any channel. Point at the badge to see the median |
 
+<img src="docs/panel.jpg" width="420" alt="Research panel beside a video, and outlier badges on the suggestions">
+
 ## Studio
-Open it from the popup (Alt+Shift+Y) → **Studio**.
+Open it from the popup (Alt+Shift+Y) → **Library**. It follows your browser's light or dark theme; change that in **Settings**.
 
 | Tab | What it does |
 |---|---|
-| **🧪 Feed test** | Add up to 5 thumbnail + title variants. Your cards appear on the **real YouTube** home page, search, suggestions, and channel tabs, among competing videos, so you can see which one stands out most. Only visible in your browser; nothing is uploaded |
-| **🔤 Title check** | Previews titles in 5 layouts (desktop home, search, suggestions, mobile home, Shorts shelf) using YouTube's font, and shows where each title gets cut off |
-| **📡 Channel monitor** | Add reference channels. The extension checks their latest uploads every 2 hours. When a new video gets far more views than usual (default ≥3x the median), you get a notification and a red number on the icon |
-| **⭐ Library** | Every video you saved with ⭐ (from a thumbnail, the toolbar, or the popup), with its thumbnail, views, and multiple of the channel's median as they were when you saved it. Sort videos into folders, search, filter by channel or score, edit notes, or switch to a gallery of thumbnails only. Use **Select** to move, remove, download, or export several at once |
-| **☁️ Sync & backup** | Syncs your library, monitored channels, outliers, feed test, and settings across browsers through your own Google Drive, or saves them to a backup file and restores them |
+| **Feed test** | Add up to 5 thumbnail + title variants. Your cards appear on the **real YouTube** home page, search, suggestions, and channel tabs, among competing videos, so you can see which one stands out most. Only visible in your browser; nothing is uploaded |
+| **Title check** | Previews titles in 5 layouts (desktop home, search, suggestions, mobile home, Shorts shelf) using YouTube's font, and shows where each title gets cut off |
+| **Channel monitor** | Add reference channels. The extension checks their latest uploads every 2 hours. When a new video gets far more views than usual (default ≥3x the median), you get a notification and a red number on the icon |
+| **Library** | Every video you saved, with its thumbnail, views, views per day, and multiple of the channel's median as they were when you saved it. Your folders are in the menu on the left. Search, filter by channel or score, sort, or switch to a gallery of thumbnails only. Use **Select** to move, remove, download, or export several at once |
+| **Add by link** | Paste video or Shorts links to save them without opening them, straight into a folder if you like |
+| **Details of a video** | Click a video in the library: its numbers, folders, and note, and what to do next: put it in the feed test, check its title, search for similar videos, monitor its channel, or download the thumbnail. Ctrl+click opens it on YouTube |
+| **Sync & backup** | Syncs your library, monitored channels, outliers, feed test, and settings across browsers through your own Google Drive, or saves them to a backup file and restores them |
 
 ![Title check: where a title gets cut off across five YouTube layouts](docs/title-check.jpg)
 
@@ -86,7 +91,7 @@ Open **Studio → Sync & backup → Sign in with Google** in each browser where 
 
 ### Folders in the library
 - A video can be in several folders, for example "Good thumbnails" and "January ideas".
-- Add one with **+ folder** on a video, in the panel that opens after you click ⭐ on YouTube, or with **Select** for several videos.
+- Add one in the details of a video, in the panel that opens after you save a video on YouTube, in the popup, or with **New folder** for several videos at once.
 - A folder exists as long as a video is in it. Deleting a folder keeps its videos in the library.
 - Folders are part of the sync and of backup files.
 
@@ -96,14 +101,16 @@ Your data lives in your browser (and in your Google Drive if you sync), and remo
 Restoring adds what is missing and deletes nothing. If a video or channel is already there, the one in your browser is kept. Settings are replaced by the ones in the backup.
 
 ## Settings
-Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ and ⭐ buttons, toolbar, badges (channel tabs and feed separately). Shortcuts can be changed at `chrome://extensions/shortcuts` (Firefox: `about:addons` → gear icon → **Manage Extension Shortcuts**).
+Studio → **Settings** (or the icon at the top of the popup): theme, research panel, buttons on thumbnails, badges (channel tabs and feed separately), folder name, subfolder per channel, 9:16 Shorts. Shortcuts can be changed at `chrome://extensions/shortcuts` (Firefox: `about:addons` → gear icon → **Manage Extension Shortcuts**).
 
 ## Limitations
 - Outlier badges need YouTube's display language set to **English** or **Indonesian**.
 - If a channel's latest videos can't be looked up, the badges on its tabs use the median of the videos on screen instead. Point at a badge to see which one was used.
 - Transcripts only work for videos with a "Show transcript" button. Shorts don't have one.
-- Feed badges appear one by one for the videos on screen, not for Shorts. To go easy on YouTube, the extension looks up at most 60 new channels per hour, remembers each for 3 days, and pauses for 10 minutes after an error. Each lookup loads one channel page, so turn the badges off in Settings if your data is limited.
+- Feed badges appear one by one for the videos on screen, not for Shorts. To go easy on YouTube, the extension looks up at most 60 new channels per hour, remembers each for 3 days, and pauses for 10 minutes after an error. The research panel uses the same lookups. Each one loads one channel page, so turn the badges and the panel off in Settings if your data is limited.
 - An old video had more time to collect views than the channel's latest ones, so its feed score can look very high.
+- Views per day on YouTube's cards is an estimate, because YouTube only says "3 months ago" there. The research panel and the library use the exact upload date. Videos you saved before version 1.7.0 get theirs a few at a time, whenever you open Studio.
+- The research panel has no numbers on Shorts pages; open the popup to see them.
 - A saved video has no "x median" score if the channel has too few similar uploads or YouTube can't be reached.
 - YouTube changes its layout often. If a button goes missing, please open an issue.
 
@@ -125,7 +132,7 @@ Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ and
 | Access to `www.googleapis.com` | syncing with your Google Drive, only after you sign in |
 
 ## Files
-`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `folders.js` (library folders) · `score.js` (channel medians) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts on cards) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Roboto, OFL license) · `icons/`
+`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `folders.js` (library folders) · `score.js` (channel medians) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts and ages on cards) · `icons.js` · `theme.js` (light and dark) · `content.js` + `content.css` (buttons, research panel, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Roboto, OFL license) · `icons/`
 
 ## License
 MIT, see `LICENSE`. The Roboto font uses the SIL Open Font License 1.1 (`fonts/OFL.txt`).

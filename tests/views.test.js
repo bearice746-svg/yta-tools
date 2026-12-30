@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseViews } = require('./load')(['views.js'], 'parseViews');
+const { parseViews, parseAge, perDay, shortNum, ratioText, ratioLevel } = require('./load')(['views.js'], 'parseViews, parseAge, perDay, shortNum, ratioText, ratioLevel');
 
 // Card texts copied from YouTube in December 2026.
 const cases = {
@@ -23,3 +23,32 @@ const cases = {
   'Indonesian, duration is not a view count': ['7.47\nKisah masa lalu', null]
 };
 for (const [name, [text, want]] of Object.entries(cases)) test(name, () => assert.equal(parseViews(text), want));
+
+// Age in days, from the same kind of texts.
+const ages = {
+  'age: English, short': ['7:47\nOnePlus 16 Review\n4M\n6d ago\n7 minutes, 47 seconds\n4 million views\n6 days ago', 6],
+  'age: English, hours': ['Title\n12K\n6h ago', 0.25],
+  'age: English, months of a stream': ['3:38:11\nWAN Show\n1.6M\nStreamed 3mo ago', 91.2],
+  'age: English, on one line': ['Title\n1.2K views • 2 weeks ago', 14],
+  'age: English, title about the past': ['7:47\n5 years ago\n4M\n6d ago', 6],
+  'age: English, only in a sentence': ['7:47\nWhat I did 5 years ago today\n4M views', null],
+  'age: Indonesian, h is a day': ['7.47\nJudul\n4 jt\n6 h lalu', 6],
+  'age: Indonesian, hours': ['7.47\nJudul\n4 rb\n6 jam lalu', 0.25],
+  'age: Indonesian, stream': ['3.38.11\nWAN Show\n1,6 jt\nStreaming 3 bln lalu', 91.2],
+  'age: Indonesian, long': ['Judul\n318.059 x ditonton\n3 tahun yang lalu', 1095],
+  'age: none': ['10Gbps!\n2.4M views', null]
+};
+for (const [name, [text, want]] of Object.entries(ages)) test(name, () => assert.equal(parseAge(text) === null ? null : Math.round(parseAge(text) * 100) / 100, want));
+
+test('views per day: at least one day, and nothing without an age or views', () => {
+  assert.equal(perDay(50000, 10), 5000);
+  assert.equal(perDay(50000, 0.1), 50000);
+  assert.equal(perDay(50000, null), null);
+  assert.equal(perDay(null, 5), null);
+});
+
+test('short numbers and scores', () => {
+  assert.deepEqual([950, 1000, 43210, 2e6, 1.25e9].map(shortNum), ['950', '1K', '43.2K', '2M', '1.3B']);
+  assert.deepEqual([0.04, 0.62, 3, 12.4].map(ratioText), ['<0.1x', '0.6x', '3.0x', '12x']);
+  assert.deepEqual([0.3, 1.4, 1.49, 2.96].map(ratioLevel), ['low', 'mid', 'good', 'hot']); // the colour fits the number shown
+});

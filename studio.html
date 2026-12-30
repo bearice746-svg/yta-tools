@@ -2,82 +2,89 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>YTA Studio</title>
   <link rel="icon" href="icons/48.png">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="studio.css">
 </head>
 <body>
-  <header>
-    <div class="brand"><span class="logo">YTA</span> Studio</div>
-    <nav>
-      <button data-tab="feed">🧪 Feed test</button>
-      <button data-tab="title">🔤 Title check</button>
-      <button data-tab="monitor">📡 Channel monitor <span id="unseen" class="pill" hidden></span></button>
-      <button data-tab="library">⭐ Library</button>
-      <button data-tab="backup">🔄 Sync &amp; backup</button>
-    </nav>
-  </header>
-
   <div id="stale" class="stale" hidden>
     <span>YTA Tools was updated, but your browser is still running the old version. Saving to the library and backups won't work until you reload it. Then press F5 on your open YouTube tabs.</span>
-    <button id="reloadExt">Reload extension</button>
+    <button id="reloadExt" class="pri">Reload extension</button>
   </div>
 
-  <!-- ================= FEED TEST ================= -->
-  <main id="tab-feed" class="tab">
-    <p class="lead">Place your own thumbnail + title on the YouTube home page, search results, suggestions, or Shorts shelf, among competing videos. 9:16 images go to the Shorts shelf automatically. Clicking a test card opens nothing, and it plays no preview.</p>
-
-    <div id="variants" class="variants"></div>
-    <button id="addVariant" class="ghost">+ Add variant (max. 5)</button>
-
-    <section class="card">
-      <h3>Show as channel</h3>
-      <div class="row">
-        <label>Channel name <input id="mChannel" placeholder="e.g. Comic Incursion"></label>
-        <label>Avatar <input id="mAvatarFile" type="file" accept="image/*"></label>
-        <img id="mAvatar" class="avatar" alt="">
-        <button id="mAvatarClear" class="ghost small">remove avatar</button>
+  <div id="app">
+  <aside>
+    <div class="brand"><span class="logo">YTA</span>Studio</div>
+    <nav id="nav">
+      <button data-tab="library"><i data-icon="library"></i><span>Library</span></button>
+      <button data-tab="monitor"><i data-icon="monitor"></i><span>Channel monitor</span><small id="unseen" class="new" hidden></small></button>
+      <button data-tab="feed"><i data-icon="feed"></i><span>Feed test</span></button>
+      <button data-tab="title"><i data-icon="title"></i><span>Title check</span></button>
+      <h2>Folders</h2>
+      <div id="libFolders"></div>
+      <button id="newFolder"><i data-icon="plus"></i><span>New folder</span></button>
+      <div class="foot">
+        <button data-tab="backup"><i data-icon="sync"></i><span id="syncMini">Sync &amp; backup</span></button>
+        <button data-tab="settings"><i data-icon="settings"></i><span>Settings</span></button>
       </div>
-      <div class="row">
-        <label>Views text (optional) <input id="mViews" placeholder="e.g. 12K views"></label>
-        <label>Position in feed <input id="mSlots" placeholder="2, 6, 10"></label>
-      </div>
-      <p class="hint">Position = card order from the top left. Variant A takes the first position, B the second, and so on. Leave name/avatar/views empty to keep those of the video being covered.</p>
-    </section>
+    </nav>
+  </aside>
 
-    <section class="card actions">
-      <label class="switch"><input type="checkbox" id="mEnabled"> <b>Test on</b></label>
-      <label class="switch"><input type="checkbox" id="mMark"> Mark test cards (yellow outline)</label>
-      <span class="grow"></span>
-      <input id="mQuery" placeholder="competitor keyword, e.g. marvel explained">
-      <button id="openSearch">Open search</button>
-      <button id="openHome">Open home page</button>
-    </section>
-    <div id="feedStatus" class="status"></div>
-  </main>
-
-  <!-- ================= TITLE CHECK ================= -->
-  <main id="tab-title" class="tab" hidden>
-    <p class="lead">One title per line (max. 5) to compare. The preview uses YouTube's font and sizes (approximate, YouTube may differ slightly), with your thumbnails from the Feed test tab if there are any.</p>
-    <div class="row">
-      <textarea id="titles" rows="4" placeholder="Title A&#10;Title B"></textarea>
-      <div class="col">
-        <button id="fromVariants" class="ghost">Use titles from variants</button>
-        <label class="switch"><input type="checkbox" id="dark" checked> Dark mode</label>
-      </div>
+  <!-- ================= LIBRARY ================= -->
+  <main id="tab-library" class="tab" hidden>
+    <div class="head">
+      <h1 id="libTitle">Library</h1>
+      <span id="folderActs" hidden>
+        <button class="ghost" data-rename>Rename</button>
+        <button class="ghost" data-delete>Delete folder</button>
+      </span>
+      <button id="libView"></button>
+      <button id="libSelect">Select</button>
+      <details class="menu">
+        <summary>Export</summary>
+        <div><button id="libMd">Copy as Markdown</button><button id="libCsv">Save as CSV</button></div>
+      </details>
+      <button id="libAdd" class="pri">Add by link</button>
     </div>
-    <div id="titleResults"></div>
+    <div class="tabs" id="libKinds">
+      <button data-kind="">All</button><button data-kind="video">Videos</button><button data-kind="short">Shorts</button>
+      <span id="libCount"></span>
+    </div>
+    <div class="bar">
+      <label class="find"><i data-icon="search"></i><input id="libSearch" placeholder="Search title, channel, note, or folder" aria-label="Search the library"></label>
+      <span class="chips" id="libMin"><button data-min="0">Any score</button><button data-min="2">2x+</button><button data-min="3">3x+</button><button data-min="5">5x+</button><button data-min="10">10x+</button></span>
+      <select id="libChannel" aria-label="Channel"></select>
+      <select id="libSort" aria-label="Sort"><option value="savedAt">Newest saved</option><option value="ratio">Highest outlier</option><option value="perDay">Most views per day</option><option value="views">Most views</option><option value="published">Newest upload</option></select>
+    </div>
+    <section class="card actions selbar" id="libBar" hidden>
+      <b id="selCount"></b>
+      <button id="selAll" class="small">Select all</button>
+      <input id="selFolder" list="folderNames" placeholder="Folder name" maxlength="40" aria-label="Folder name">
+      <button id="selAdd" class="small pri">Add to folder</button>
+      <button id="selMove" class="small">Move to folder</button>
+      <button id="selOut" class="small"></button>
+      <span class="grow"></span>
+      <button id="selThumbs" class="small">Download thumbnails</button>
+      <button id="selRemove" class="small">Remove from library</button>
+    </section>
+    <datalist id="folderNames"></datalist>
+    <div id="libStatus" class="status"></div>
+    <div id="library" class="grid"></div>
+    <p><button id="libMore" hidden>Show more</button></p>
   </main>
 
   <!-- ================= CHANNEL MONITOR ================= -->
   <main id="tab-monitor" class="tab" hidden>
+    <h1>Channel monitor</h1>
     <p class="lead">Checks the latest uploads of your reference channels through YouTube RSS (no API key). New videos whose views reach the threshold × the median of similar uploads (Shorts vs Shorts, videos vs videos) appear here and as notifications.</p>
 
     <section class="card">
       <h3>Add channels</h3>
       <div class="row">
         <textarea id="addInputs" rows="2" placeholder="@handle, channel link, or video link. One per line."></textarea>
-        <button id="addBtn">Add</button>
+        <button id="addBtn" class="pri">Add</button>
       </div>
       <div id="addStatus" class="status"></div>
     </section>
@@ -92,57 +99,70 @@
       <button id="runBtn">Check now</button>
     </section>
 
-    <h2>Outliers <button id="seenAll" class="ghost small">mark all as seen</button></h2>
-    <div id="hits" class="hits"></div>
+    <h2>Outliers <button id="seenAll" class="ghost small">Mark all as seen</button></h2>
+    <div id="hits" class="grid"></div>
 
     <h2><span>Monitored channels (<span id="chCount">0</span>)</span></h2>
     <div id="channels"></div>
   </main>
 
-  <!-- ================= LIBRARY ================= -->
-  <main id="tab-library" class="tab" hidden>
-    <p class="lead">Videos you saved with ⭐ on YouTube or in the channel monitor. Views, multiple of the channel's median, and thumbnail are kept as they were when you saved the video.</p>
+  <!-- ================= FEED TEST ================= -->
+  <main id="tab-feed" class="tab" hidden>
+    <h1>Feed test</h1>
+    <p class="lead">Place your own thumbnail + title on the YouTube home page, search results, suggestions, or Shorts shelf, among competing videos. 9:16 images go to the Shorts shelf automatically. Clicking a test card opens nothing, and it plays no preview.</p>
+
+    <div id="variants" class="variants"></div>
+    <button id="addVariant">Add variant (max. 5)</button>
+
+    <section class="card">
+      <h3>Show as channel</h3>
+      <div class="row">
+        <label>Channel name <input id="mChannel" placeholder="e.g. Comic Incursion"></label>
+        <label>Avatar <input id="mAvatarFile" type="file" accept="image/*"></label>
+        <img id="mAvatar" class="avatar" alt="">
+        <button id="mAvatarClear" class="ghost small">Remove avatar</button>
+      </div>
+      <div class="row">
+        <label>Views text (optional) <input id="mViews" placeholder="e.g. 12K views"></label>
+        <label>Position in feed <input id="mSlots" placeholder="2, 6, 10"></label>
+      </div>
+      <p class="hint">Position = card order from the top left. Variant A takes the first position, B the second, and so on. Leave name/avatar/views empty to keep those of the video being covered.</p>
+    </section>
 
     <section class="card actions">
-      <input id="libSearch" class="grow" placeholder="Search title, channel, note, or folder">
-      <select id="libKind"><option value="">Videos + Shorts</option><option value="video">Videos</option><option value="short">Shorts</option></select>
-      <select id="libChannel"></select>
-      <select id="libMin"><option value="0">Any score</option><option value="1.5">≥ 1.5x</option><option value="2">≥ 2x</option><option value="3">≥ 3x</option><option value="5">≥ 5x</option><option value="10">≥ 10x</option></select>
-      <select id="libSort"><option value="savedAt">Newest saved</option><option value="ratio">Highest outlier</option><option value="views">Most views</option></select>
-    </section>
-    <div class="folders" id="libFolders"></div>
-    <div class="actions">
-      <span id="libCount" class="hint grow"></span>
-      <button id="libView" class="ghost small"></button>
-      <button id="libSelect" class="ghost small">Select</button>
-      <button id="libMd" class="ghost small">Copy as Markdown</button>
-      <button id="libCsv" class="ghost small">Export CSV</button>
-    </div>
-    <section class="card actions selbar" id="libBar" hidden>
-      <b id="selCount"></b>
-      <button id="selAll" class="ghost small">Select all</button>
-      <input id="selFolder" list="folderNames" placeholder="Folder name" maxlength="40">
-      <button id="selAdd" class="small">Add to folder</button>
-      <button id="selMove" class="small ghost"></button>
-      <button id="selOut" class="small ghost"></button>
+      <label class="switch"><input type="checkbox" id="mEnabled"> <b>Test on</b></label>
+      <label class="switch"><input type="checkbox" id="mMark"> Mark test cards (yellow outline)</label>
       <span class="grow"></span>
-      <button id="selThumbs" class="small ghost">⬇ Thumbnails</button>
-      <button id="selRemove" class="small ghost">Remove from library</button>
+      <input id="mQuery" size="34" placeholder="Competitor keyword, e.g. marvel explained">
+      <button id="openSearch">Open search</button>
+      <button id="openHome">Open home page</button>
     </section>
-    <datalist id="folderNames"></datalist>
-    <div id="libStatus" class="status"></div>
-    <div id="library" class="hits"></div>
-    <p><button id="libMore" class="ghost" hidden>Show more</button></p>
+    <div id="feedStatus" class="status"></div>
   </main>
 
-  <!-- ================= BACKUP ================= -->
+  <!-- ================= TITLE CHECK ================= -->
+  <main id="tab-title" class="tab" hidden>
+    <h1>Title check</h1>
+    <p class="lead">One title per line (max. 5) to compare. The preview uses YouTube's font and sizes (approximate, YouTube may differ slightly), with your thumbnails from the Feed test tab if there are any.</p>
+    <div class="row">
+      <textarea id="titles" rows="4" placeholder="Title A&#10;Title B"></textarea>
+      <div class="col">
+        <button id="fromVariants" class="ghost">Use titles from variants</button>
+        <label class="switch"><input type="checkbox" id="dark" checked> Dark mode</label>
+      </div>
+    </div>
+    <div id="titleResults"></div>
+  </main>
+
+  <!-- ================= SYNC AND BACKUP ================= -->
   <main id="tab-backup" class="tab" hidden>
+    <h1>Sync &amp; backup</h1>
     <p class="lead">Everything is stored in this browser, and removing the extension deletes it. Sync it through your Google Drive to have it in every browser you use, or save a backup file.</p>
 
     <section class="card" id="syncCard">
       <h3>Sync with Google Drive</h3>
       <p class="hint">Keeps your library, monitored channels, outliers, feed test, and settings the same in every browser where you sign in with the same Google account. It is stored in a hidden app folder in your own Google Drive: YTA Tools can only see that folder, not your other files, and there is no YTA Tools server.</p>
-      <div class="row" id="syncOut"><button id="syncIn">Sign in with Google</button></div>
+      <div class="row" id="syncOut"><button id="syncIn" class="pri">Sign in with Google</button></div>
       <div class="row" id="syncOn" hidden>
         <span id="syncWho" class="grow"></span>
         <button id="syncNowBtn" class="ghost">Sync now</button>
@@ -166,8 +186,53 @@
     <div id="backupStatus" class="status"></div>
   </main>
 
+  <!-- ================= SETTINGS ================= -->
+  <main id="tab-settings" class="tab" hidden>
+    <h1>Settings</h1>
+    <section class="card opts">
+      <h3>Look</h3>
+      <label>Theme <select id="optTheme"><option value="auto">Same as the browser</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <p class="hint">For Studio and the popup. On YouTube, YTA Tools follows YouTube's own theme.</p>
+    </section>
+    <section class="card opts">
+      <h3>On YouTube</h3>
+      <label class="switch"><input type="checkbox" data-opt="toolbar"> Research panel on video pages</label>
+      <label class="switch"><input type="checkbox" data-opt="hoverButton"> Download and save buttons on every thumbnail</label>
+      <label class="switch"><input type="checkbox" data-opt="outlier"> Outlier badges on channel Videos/Shorts/Live tabs</label>
+      <label class="switch"><input type="checkbox" data-opt="feedOutlier"> Outlier badges on home, search, and suggested videos</label>
+    </section>
+    <section class="card opts">
+      <h3>Downloads</h3>
+      <label>Folder in Downloads <input id="optFolder" maxlength="100"></label>
+      <label class="switch"><input type="checkbox" data-opt="perChannel"> Subfolder per channel</label>
+      <label class="switch"><input type="checkbox" data-opt="shortsPortrait"> Shorts: thumbnail 9:16 (360x640)</label>
+    </section>
+    <section class="card opts">
+      <h3>Shortcuts</h3>
+      <p>Alt+Shift+D downloads the thumbnail, Alt+Shift+G saves the frame, Alt+Shift+Y opens the popup.</p>
+      <p class="hint">Change them at chrome://extensions/shortcuts</p>
+    </section>
+    <div id="optStatus" class="status"></div>
+  </main>
+
+  <!-- One saved video -->
+  <section id="det" hidden aria-label="Saved video"></section>
+  </div>
+
+  <dialog id="linkDlg">
+    <form method="dialog">
+      <h2>Add by link</h2>
+      <textarea id="linkText" rows="4" placeholder="Video or Shorts links, one per line" aria-label="Video links"></textarea>
+      <label>Folder (optional) <input id="linkFolder" list="folderNames" maxlength="40"></label>
+      <div id="linkStatus" class="status"></div>
+      <div class="actions"><span class="grow"></span><button id="linkClose" type="button">Close</button><button id="linkGo" type="button" class="pri">Add to library</button></div>
+    </form>
+  </dialog>
+
   <script src="auth.js"></script>
   <script src="folders.js"></script>
+  <script src="views.js"></script>
+  <script src="icons.js"></script>
   <script src="studio.js"></script>
 </body>
 </html>
