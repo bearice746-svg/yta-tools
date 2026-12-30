@@ -19,7 +19,7 @@ function parseChannelViews(html, isShort) {
   }).filter(v => v != null);
 }
 
-// The same page also names the channel and lists its latest uploads: the collection behind Explore grows from it,
+// The same page also names the channel and lists its latest uploads: the collection behind "Seen on YouTube" grows from it,
 // without asking YouTube for anything extra. null = the page looks different than expected.
 function parseChannelPage(html, tab, now = Date.now()) {
   const json = html.match(/ytInitialData\s*=\s*(\{.*?\});<\/script>/s)?.[1];

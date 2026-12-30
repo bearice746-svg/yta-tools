@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const load = require('./load');
-const FILES = ['views.js', 'monitor.js', 'db.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js', 'background.js'];
+const FILES = ['views.js', 'monitor.js', 'db.js', 'folders.js', 'library.js', 'score.js', 'niche.js', 'auth.js', 'sync.js', 'background.js'];
 
 // What Chrome refuses in a file or folder name (base/i18n/file_util_icu.cc).
 const REFUSED = /[\p{Cc}\p{Cf}\p{Cs}\p{Noncharacter_Code_Point}"*:<>?\\|]|(^|\/)[\s.~]|[\s.~](\/|$)|(^|\/)(con|prn|aux|nul|com\d|lpt\d)(\.|\/|$)/iu;

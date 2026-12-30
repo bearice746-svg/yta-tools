@@ -1,4 +1,4 @@
-// YTA Studio: library, channel monitor, feed test, title check, sync and backup, settings. Explore and the channel page: explore.js.
+// YTA Studio: library, channel monitor, feed test, title check, sync and backup, settings. Seen on YouTube and the channel page: explore.js. Niche finder: finder.js.
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => Number(n || 0).toLocaleString('en-US');
@@ -15,18 +15,19 @@ function status(el, text, err) { el.textContent = text; el.classList.toggle('err
 ytaFillIcons();
 
 // ---------- pages ----------
-const TABS = ['explore', 'channel', 'library', 'monitor', 'feed', 'title', 'backup', 'settings'];
+const TABS = ['niche', 'explore', 'channel', 'library', 'monitor', 'feed', 'title', 'backup', 'settings'];
 let tab = 'library', channelId = '', cameFrom = 'library'; // cameFrom = the page a channel was opened from
-// name = a page, or "channel/<id>".
+// name = a page, "channel/<id>", or "niche/<topic>".
 function showTab(name) {
   const [page, id = ''] = String(name).split('/'), before = tab;
   tab = TABS.includes(page) && (page !== 'channel' || /^UC[\w-]{22}$/.test(id)) ? page : 'library';
   if (tab === 'channel') { if (before !== 'channel') cameFrom = before; channelId = id; }
   for (const t of document.querySelectorAll('.tab')) t.hidden = t.id !== 'tab-' + tab;
-  const hash = '#' + tab + (tab === 'channel' ? '/' + id : '');
+  const hash = '#' + tab + (tab === 'channel' || (tab === 'niche' && id) ? '/' + id : '');
   if (location.hash !== hash) history.replaceState(null, '', hash);
-  if (tab !== before || tab === 'channel') { closeDetail(); scrollTo(0, 0); }
+  if (tab !== before || tab === 'channel' || tab === 'niche') { closeDetail(); scrollTo(0, 0); }
   if (tab === 'title') renderTitles();
+  if (tab === 'niche') { let topic = id; try { topic = decodeURIComponent(id); } catch {} openNiche(topic); }
   if (tab === 'explore') openExplore();
   if (tab === 'channel') openChannel();
   renderNav();
@@ -61,7 +62,7 @@ const pills = (ratio, rate) => (ratio != null ? `<span class="pill ${ratioLevel(
 const daysOld = (published, at = Date.now()) => published ? (at - published) / 864e5 : null;
 const clock = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? `${h}:${String(m).padStart(2, '0')}` : m) + ':' + String(s % 60).padStart(2, '0'); };
 const picture = (v, img) => `<span class="hthumb ${v.isShort ? 'short' : ''}" style="background-image:url('${thumbUrl(v, img)}')">${v.isShort ? '<em>Shorts</em>' : v.seconds ? `<em>${clock(v.seconds)}</em>` : ''}</span>`;
-// A video in Library, Explore, and on a channel page. The link is real, so a middle click or Ctrl+click opens the video in a new tab.
+// A video in Library, Niche finder, Seen on YouTube, and on a channel page. The link is real, so a middle click or Ctrl+click opens the video in a new tab.
 // lines = the lines under the title; save = with a button to save it, or a mark when it is saved.
 function videoCard(v, { img, extra = '', lines, save }) {
   const saved = save && isSaved(v.id);
@@ -484,7 +485,7 @@ async function renderLibrary() {
       extra: g >= 5 ? `<span class="pill up" title="Views since you saved it">+${fmt(g)}%</span>` : '',
       lines: [esc(r.channel) + (subs != null ? ` · ${short(subs)} subs` : ''), (r.views != null ? short(r.views) + ' views · ' : '') + `saved ${ago(r.savedAt)}`,
         r.status && `<span class="st ${r.status}">${STATUS[r.status]}</span>`] });
-  }).join('') || (saved.length ? '' : `<p class="empty">${n ? 'Nothing saved matches.' : 'Nothing saved yet. Point at a video on YouTube and click the save button, save one from Explore, or use Add by link.'}</p>`);
+  }).join('') || (saved.length ? '' : `<p class="empty">${n ? 'Nothing saved matches.' : 'Nothing saved yet. Point at a video on YouTube and click the save button, save one from the Niche finder, or use Add by link.'}</p>`);
   $('libChans').innerHTML = saved.length ? (libKind ? '' : '<h2>Channels</h2>') + channelTable(saved.map(c => ({ ...c, ...exChannels.get(c.id) })), false) : '';
   $('libMore').hidden = list.length <= libLimit;
   $('libMore').textContent = `Show more (${list.length - shown.length} left)`;
@@ -576,7 +577,7 @@ document.addEventListener('click', async e => {
   if (save) {
     e.preventDefault();
     save.disabled = true;
-    const r = await saveSeen(save.dataset.save);
+    const r = await saveUnsaved(save.dataset.save);
     save.disabled = false;
     if (!r?.ok) alert('Not saved: ' + (r?.error || 'reload the extension'));
     return;
@@ -623,8 +624,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('linkDl
 
 const avatar = c => c?.avatar ? `<img class="avatar" src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="avatar">${ytaIcon('person')}</span>`;
 const folderChips = (r, id) => `<div class="infold">${foldersOf(r).map(f => `<button class="pill" data-out="${esc(f)}" title="Take out of this folder">${esc(f)}${ytaIcon('close')}</button>`).join('')}<input id="${id}" list="folderNames" placeholder="Add to folder" maxlength="40" aria-label="Add to folder"></div>`;
+// A video that is not in the library: from the page that is open.
+const unsaved = id => tab === 'niche' ? nicheVideos.get(id) : exVideos.get(id);
+const saveUnsaved = id => tab === 'niche' ? saveNiche(id) : saveSeen(id);
 async function renderDetail() {
-  const ref = refs.find(x => x.id === openId), r = ref || exVideos.get(openId), box = $('det');
+  const ref = refs.find(x => x.id === openId), r = ref || unsaved(openId), box = $('det');
   if (!r) openId = null;
   $('app').classList.toggle('open', !!r);
   box.hidden = !r;
@@ -635,7 +639,7 @@ async function renderDetail() {
   const typing = document.activeElement?.id === 'detNote' && box.dataset.id === r.id ? document.activeElement.selectionStart : null;
   const tile = (value, name) => `<div><b>${value}</b><span>${name}</span></div>`;
   const act = (a, icon, name) => `<button data-act="${a}">${ytaIcon(icon)}${name}</button>`;
-  const ch = chanId(r), c = exChannels.get(ch) || chans.find(x => x.id === ch), now = refNow[r.id], perDayNow = ref ? rate(r) : r.rate;
+  const ch = chanId(r), c = (tab === 'niche' && nicheChannelOf(ch)) || exChannels.get(ch) || chans.find(x => x.id === ch), now = refNow[r.id], perDayNow = ref ? rate(r) : r.rate;
   box.dataset.id = r.id;
   box.innerHTML = `<button class="x" data-act="close" aria-label="Close">${ytaIcon('close')}</button>
     <a class="dlink" href="${videoUrl(r)}" target="_blank" aria-label="Open on YouTube">${picture(r, img)}</a>
@@ -678,7 +682,7 @@ $('det').addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.target.value = ''; e.target.blur(); }
 });
 $('det').addEventListener('click', async e => {
-  const btn = e.target.closest('button'), r = refs.find(x => x.id === openId) || exVideos.get(openId);
+  const btn = e.target.closest('button'), r = refs.find(x => x.id === openId) || unsaved(openId);
   if (!btn || !r) return;
   await flushNote();
   if ('status' in btn.dataset) {
@@ -691,7 +695,7 @@ $('det').addEventListener('click', async e => {
   if (act === 'similar') return chrome.tabs.create({ url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(r.title) });
   if (act === 'save') {
     btn.disabled = true;
-    const res = await saveSeen(r.id);
+    const res = await saveUnsaved(r.id);
     btn.disabled = false;
     return libSay(res?.ok ? 'Saved to your library.' : 'Not saved: ' + (res?.error || 'reload the extension'), !res?.ok);
   }

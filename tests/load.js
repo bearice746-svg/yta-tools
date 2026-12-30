@@ -32,7 +32,7 @@ module.exports = function load(files, names, { fetch = () => ({ status: 404 }), 
     contextMenus: { onClicked: event }, commands: { onCommand: event }, notifications: { onClicked: event, create() {} }
   };
   const ctx = vm.createContext({
-    chrome, console, structuredClone, TextEncoder, crypto, Blob, AbortSignal, btoa,
+    chrome, console, structuredClone, URLSearchParams, TextEncoder, crypto, Blob, AbortSignal, btoa,
     URL: class extends URL { static createObjectURL = undefined; }, // like a Chrome service worker
     setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 1)), clearTimeout,
     fetch: async (url, o = {}) => {

@@ -1,4 +1,4 @@
-// YTA Tools: the collection behind Explore: videos and channels YouTube showed while you browsed.
+// YTA Tools: the collection behind "Seen on YouTube": videos and channels YouTube showed while you browsed.
 // IndexedDB "yta", only in this browser (not synced, not in backups). Used by the background (writes) and Studio (reads).
 // videos:   { id, k, title, ch, views, p, d, at }  k = kind: v (video), s (Shorts), l (live); ch = channel id;
 //           p = upload time, estimated from "3 weeks ago" (missing on Shorts); d = seconds; at = when the views were read
@@ -26,7 +26,7 @@ function dbView(v, c) {
     views: v.views, published: v.p ?? null, seconds: v.d, ratio: med > 0 ? Math.round(v.views / med * 100) / 100 : null,
     rate: v.p && v.views > 0 ? Math.round(v.views / Math.max(1, (v.at - v.p) / 864e5)) : null, at: v.at };
 }
-// Does a video pass Explore's filters? 0 or '' = any. f = { score, rate, subs (below), age (days), type, q }
+// Does a video pass the filters of "Seen on YouTube"? 0 or '' = any. f = { score, rate, subs (below), age (days), type, q }
 function dbMatch(v, f, now = Date.now()) {
   return (!f.score || v.ratio >= f.score) && (!f.rate || v.rate >= f.rate) && (!f.subs || (v.subs !== null && v.subs < f.subs))
     && (!f.age || (v.published !== null && now - v.published <= f.age * 864e5)) && (!f.type || (f.type === 'short') === v.isShort)

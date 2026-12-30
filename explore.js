@@ -1,4 +1,4 @@
-// YTA Studio: Explore (the collection of db.js) and the page of one channel. Loaded after studio.js, which owns the shared parts.
+// YTA Studio: Seen on YouTube (the collection of db.js) and the page of one channel. Loaded after studio.js, which owns the shared parts.
 
 let exVideos = new Map(), exChannels = new Map(); // id -> video as shown (dbView), id -> channel
 let exRaw = new Map(), exFacts = new Map();       // id -> video as stored, channel id -> what its latest uploads say
@@ -25,7 +25,7 @@ const saveSeen = id => {
     : Promise.resolve({ ok: false, error: 'this video is no longer in the collection' });
 };
 // Saved, monitored, or collected something: show it on the page that is open.
-function renderSeen() { if (tab === 'explore') renderExplore(); else if (tab === 'channel') renderChannel(); }
+function renderSeen() { if (tab === 'explore') renderExplore(); else if (tab === 'channel') renderChannel(); else if (tab === 'niche') renderNiche(); }
 
 // ================= EXPLORE =================
 const EX_PAGE = 60;
@@ -159,9 +159,9 @@ function renderChannel() {
   const tile = (value, name) => `<div><b>${value}</b><span>${name}</span></div>`;
   const list = [...exVideos.values()].filter(v => v.channelId === id && exRaw.get(v.id).k === chKind).sort((a, b) => (b[chSort] ?? -1) - (a[chSort] ?? -1));
   const what = KIND_NAME[chKind] === 'Live' ? 'live streams' : KIND_NAME[chKind] === 'Shorts' ? 'Shorts' : 'videos';
-  const back = { explore: 'Explore', library: 'Library', monitor: 'Channel monitor' }[cameFrom] || 'Library';
+  const back = { niche: 'Niche finder', explore: 'Seen on YouTube', library: 'Library', monitor: 'Channel monitor' }[cameFrom] || 'Library';
   box.dataset.id = id;
-  box.innerHTML = `<div class="crumb"><a href="#${back === 'Library' ? 'library' : cameFrom}">${back}</a> / ${esc(c.title)}</div>
+  box.innerHTML = `<div class="crumb"><a href="${back === 'Library' ? '#library' : cameFrom === 'niche' && nicheOpenId ? nicheLink(nicheOpenId) : '#' + cameFrom}">${back}</a> / ${esc(c.title)}</div>
     <div class="chead">${avatar(c)}<div><h1>${esc(c.title)}</h1><span class="vsub">${[esc(c.handle || ''), c.count != null && `${short(c.count)} uploads`, c.at && `read ${ago(c.at)}`].filter(Boolean).join(' · ')}</span></div>
       <button data-ch="save" class="${saved ? '' : 'pri'}">${saved ? 'Remove from library' : 'Save channel'}</button><button data-ch="monitor">${watched.has(id) ? 'Stop monitoring' : 'Monitor'}</button>
       <button data-ch="read" ${chBusy ? 'disabled' : ''}>Refresh</button><a class="btn" href="${channelUrl(c)}/videos" target="_blank">Open on YouTube</a></div>

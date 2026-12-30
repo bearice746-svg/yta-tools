@@ -19,7 +19,8 @@
     <div class="brand"><span class="logo">YTA</span><span class="name">Studio</span><button id="navMini" aria-label="Show or hide the menu text" title="Show or hide the menu text"><i data-icon="menu"></i></button></div>
     <nav id="nav">
       <h2>Research</h2>
-      <button data-tab="explore" title="Explore"><i data-icon="explore"></i><span>Explore</span></button>
+      <button data-tab="niche" title="Niche finder"><i data-icon="explore"></i><span>Niche finder</span></button>
+      <button data-tab="explore" title="Seen on YouTube"><i data-icon="eye"></i><span>Seen on YouTube</span></button>
       <h2>Library</h2>
       <button data-tab="library" title="All saved"><i data-icon="library"></i><span>All saved</span><small id="libAll"></small></button>
       <div id="libFolders"></div>
@@ -36,9 +37,19 @@
     </nav>
   </aside>
 
-  <!-- ================= EXPLORE ================= -->
+  <!-- ================= NICHE FINDER ================= -->
+  <main id="tab-niche" class="tab" hidden>
+    <div class="head"><h1>Niche finder</h1><label class="row">Small channel <select id="nfSmall"><option value="10000">under 10K subscribers</option><option value="50000">under 50K subscribers</option><option value="100000">under 100K subscribers</option></select></label></div>
+    <form id="nfForm"><label class="find big"><i data-icon="search"></i><input id="nfTopic" placeholder="A topic, for example: ancient rome history" aria-label="Topic" maxlength="330"></label><button id="nfGo" class="pri">Research</button></form>
+    <p class="hint">Searches YouTube without your account, so what you watch has no effect. Takes about a minute per topic. Put commas between topics to compare up to 4.</p>
+    <div id="nfProgress" class="card" hidden><span id="nfStep" role="status"></span><progress id="nfBar" max="1" value="0" aria-label="Progress"></progress><button id="nfStop" type="button" class="small">Stop</button></div>
+    <div id="nfStatus" class="status"></div>
+    <div id="nfReport"></div>
+  </main>
+
+  <!-- ================= SEEN ON YOUTUBE ================= -->
   <main id="tab-explore" class="tab" hidden>
-    <h1>Explore</h1>
+    <h1>Seen on YouTube</h1>
     <label class="find big"><i data-icon="search"></i><input id="exSearch" placeholder="Search the videos and channels you've come across" aria-label="Search the collection"></label>
     <div class="tabs" id="exKinds">
       <button data-kind="videos"><i data-icon="video"></i>Videos</button><button data-kind="channels"><i data-icon="person"></i>Channels</button>
@@ -57,7 +68,7 @@
     <div id="exStatus" class="status"></div>
     <div id="exList"></div>
     <p><button id="exMore" hidden></button></p>
-    <p class="hint">Collected while you browse YouTube, and kept in this browser only. Views are from the last time YouTube showed the video. <a href="#settings">Turn it off or empty it in Settings.</a></p>
+    <p class="hint">These are videos YouTube showed <b>you</b>, so they follow your own taste: good for finding one again, not for judging a niche. For that, use the <a href="#niche">Niche finder</a>. Kept in this browser only. Views are from the last time YouTube showed the video. <a href="#settings">Turn it off or empty it in Settings.</a></p>
   </main>
 
   <!-- ================= ONE CHANNEL ================= -->
@@ -235,7 +246,7 @@
       <p class="hint">Needs the badges above. A faded video comes back when you point at it, and videos without a score never fade.</p>
     </section>
     <section class="card opts">
-      <h3>Explore</h3>
+      <h3>Seen on YouTube</h3>
       <label class="switch"><input type="checkbox" data-opt="collect"> Collect the videos and channels YouTube shows me</label>
       <p class="hint">Only in this browser: not synced, not in backups, and never from private windows. <span id="exSize"></span></p>
       <button id="exClear">Empty the collection</button>
@@ -273,7 +284,9 @@
   <script src="views.js"></script>
   <script src="icons.js"></script>
   <script src="db.js"></script>
+  <script src="niche.js"></script>
   <script src="studio.js"></script>
   <script src="explore.js"></script>
+  <script src="finder.js"></script>
 </body>
 </html>

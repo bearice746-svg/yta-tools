@@ -9,7 +9,7 @@ const DEFAULTS = {
   outlier: true,          // "x median" badge on a channel's Videos/Shorts tabs
   feedOutlier: true,      // the same badge on home, search, and suggested videos
   dim: 0,                 // fade videos below this outlier score on home, search, and suggested videos; 0 = off
-  collect: true,          // keep the videos and channels YouTube shows, for Explore
+  collect: true,          // keep the videos and channels YouTube shows, for "Seen on YouTube"
   theme: 'auto'           // Studio and popup: auto, light, or dark
 };
 
@@ -216,6 +216,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     ...MON_HANDLERS,
     ...LIB_HANDLERS,
     ...SCORE_HANDLERS,
+    ...NICHE_HANDLERS,
     ...SYNC_HANDLERS
   }[msg?.type];
   if (!run) return false;
@@ -264,5 +265,5 @@ chrome.commands.onCommand.addListener(async cmd => {
   }
 });
 
-// Channel monitor, collection, library, channel medians, sync (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
-if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('views.js', 'monitor.js', 'db.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js');
+// Channel monitor, collection, library, channel medians, niche finder, sync (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
+if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('views.js', 'monitor.js', 'db.js', 'folders.js', 'library.js', 'score.js', 'niche.js', 'auth.js', 'sync.js');

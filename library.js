@@ -119,7 +119,7 @@ const LIB_HANDLERS = {
     if (!updated && (d.ratio == null || !d.published)) refFillIn({ ...d, id, isShort });
     return { ok: true, updated };
   },
-  // Saves a channel. What Explore knows about it is enough; otherwise its page is read once.
+  // Saves a channel. What the collection knows about it is enough; otherwise its page is read once.
   async chanSave({ id, info }) {
     if (!CHANNEL_ID.test(id || '')) throw new Error('not a YouTube channel');
     const c = info || await dbGetChannel(id).catch(() => null) || await monChannelInfo(id);

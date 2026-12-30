@@ -387,7 +387,7 @@
     return (t?.getAttribute('title') || t?.textContent || a.getAttribute('aria-label') || a.title || '').replace(/\s+/g, ' ').trim();
   }
 
-  // Cards of channels whose median is known go to the collection behind Explore: each once per page load, a few seconds apart.
+  // Cards of channels whose median is known go to the collection behind "Seen on YouTube": each once per page load, a few seconds apart.
   const noted = new Set();
   let toNote = [], noteLater = 0;
   function noteCard(card) {
