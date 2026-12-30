@@ -1,4 +1,4 @@
-const DEFAULTS = { folder: 'YTA', perChannel: true, shortsPortrait: true, hoverButton: true, toolbar: true, outlier: true, feedOutlier: true };
+// YTA Tools: popup. Actions for the open video and page, and the way into Studio.
 const $ = id => document.getElementById(id);
 
 function parseVideo(url) {
@@ -22,6 +22,8 @@ function status(text, ok = true) {
   s.className = ok ? 'ok' : 'err';
 }
 
+ytaFillIcons();
+
 const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
   .catch(() => ({ ok: false, error: 'Reload the YouTube tab (F5), then try again.' }));
 
@@ -32,17 +34,19 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
   const v = parseVideo(url);
 
   $('notyt').hidden = isYT;
-  $('page').hidden = !isYT;
+  $('bulkBtn').hidden = !isYT;
   $('video').hidden = !v;
-  $('watchPage').hidden = !/^https:\/\/www\.youtube\.com\/(@[^/]+|channel\/UC[\w-]{22}|c\/[^/]+|user\/[^/]+)/.test(url);
+  $('watchBtn').hidden = !v && !/^https:\/\/www\.youtube\.com\/(@[^/]+|channel\/UC[\w-]{22}|c\/[^/]+|user\/[^/]+)/.test(url);
 
   // studio status
-  const { mock, hits = [] } = await chrome.storage.local.get(['mock', 'hits']);
+  let { mock, hits = [], refs = [], chans = [] } = await chrome.storage.local.get(['mock', 'hits', 'refs', 'chans']);
   const nVar = (mock?.variants || []).filter(x => x.img).length;
   $('mockOn').checked = !!mock?.enabled;
-  $('mockState').textContent = mock?.enabled ? `on, ${nVar} variant${nVar === 1 ? '' : 's'}` : '';
-  const unseen = hits.filter(h => !h.seen).length;
-  $('monState').textContent = unseen ? `${unseen} new outlier${unseen === 1 ? '' : 's'}` : '';
+  const mockTitle = () => { $('mockState').title = $('mockOn').checked ? `On: ${nVar} test thumbnail${nVar === 1 ? '' : 's'} in the feed` : 'Show test thumbnails in the feed'; };
+  mockTitle();
+  $('monState').textContent = hits.filter(h => !h.seen).length || '';
+  const drawCount = () => { $('libState').textContent = refs.length + chans.length || ''; };
+  drawCount();
   $('mockOn').onchange = async () => {
     const { mock: m } = await chrome.storage.local.get('mock');
     if (!m || !(m.variants || []).some(x => x.img)) {
@@ -50,22 +54,61 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
       return status('No test thumbnail yet. Open Studio → Feed test.', false);
     }
     await chrome.storage.local.set({ mock: { ...m, enabled: $('mockOn').checked } });
-    $('mockState').textContent = $('mockOn').checked ? `on, ${nVar} variant${nVar === 1 ? '' : 's'}` : '';
+    mockTitle();
   };
   document.querySelectorAll('[data-studio]').forEach(b => b.onclick = () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('studio.html#' + b.dataset.studio) });
     window.close();
   });
 
+  // The open video: its numbers, and its folders. Folders picked before saving are used when it is saved.
+  const saved = () => refs.find(r => r.id === v?.id), picked = new Set();
+  function drawVideo() {
+    const ref = saved(), all = folderList([...refs, ...chans]);
+    const names = [...all.map(f => f.name), ...[...picked].filter(p => !all.some(f => folderKey(f.name) === folderKey(p)))];
+    const on = n => ref ? inFolder(ref, n) : picked.has(n);
+    $('refLabel').textContent = ref ? 'Saved' : 'Save';
+    $('refLabel').parentElement.classList.toggle('saved', !!ref);
+    const input = document.createElement('input');
+    input.placeholder = 'New folder';
+    input.maxLength = 40;
+    input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && folderName(input.value)) pickFolder(folderName(input.value), true); };
+    $('folders').replaceChildren(...names.sort((a, b) => on(b) - on(a)).slice(0, 12).map(n => {
+      const b = document.createElement('button');
+      b.textContent = n;
+      b.classList.toggle('on', on(n));
+      b.setAttribute('aria-pressed', on(n));
+      b.onclick = () => pickFolder(n, !on(n));
+      return b;
+    }), input);
+  }
+  async function pickFolder(name, on) {
+    name = folderList([...refs, ...chans]).find(f => folderKey(f.name) === folderKey(name))?.name || name;
+    if (!saved()) { on ? picked.add(name) : picked.delete(name); return drawVideo(); }
+    const r = await chrome.runtime.sendMessage({ type: 'refFolders', ids: [v.id], [on ? 'add' : 'remove']: [name] });
+    r?.ok ? status(on ? `Added to "${name}"` : `Taken out of "${name}"`) : status('Folder not changed: ' + r?.error, false);
+  }
   if (v) {
-    const { refs = [] } = await chrome.storage.local.get('refs');
-    const saved = refs.find(r => r.id === v.id);
-    if (saved) $('why').value = saved.note;
-    $('prev').src = `https://i.ytimg.com/vi/${v.id}/${v.isShort ? 'oar2' : 'hqdefault'}.jpg`;
-    if (v.isShort) $('prev').style.aspectRatio = '9/16';
-    if (v.isShort) $('prev').style.maxHeight = '260px';
-    chrome.runtime.sendMessage({ type: 'oembed', id: v.id }).then(r => {
-      $('vtitle').textContent = r?.title ? `${r.title} · ${r.channel}` : v.id;
+    if (saved()) $('why').value = saved().note;
+    drawVideo();
+    chrome.storage.onChanged.addListener((ch, area) => {
+      if (area !== 'local' || (!ch.refs && !ch.chans)) return;
+      if (ch.refs) refs = ch.refs.newValue || [];
+      if (ch.chans) chans = ch.chans.newValue || [];
+      drawCount();
+      drawVideo();
+    });
+    $('prev').src = `https://i.ytimg.com/vi/${v.id}/${v.isShort ? 'oar2' : 'mqdefault'}.jpg`;
+    const pill = (text, cls, title) => { const p = document.createElement('span'); p.className = 'pill ' + cls; p.textContent = text; p.title = title; return p; };
+    toTab(tab.id, { type: 'videoStats' }).then(async r => {
+      if (!r?.ok || !r.title) r = await chrome.runtime.sendMessage({ type: 'oembed', id: v.id });
+      $('vtitle').textContent = r?.title || v.id;
+      $('vchannel').textContent = r?.channel || '';
+      $('pills').replaceChildren(...[
+        r?.ratio && pill(ratioText(r.ratio), ratioLevel(r.ratio), r.tip),
+        r?.rate != null && pill(shortNum(r.rate) + '/day', '', 'Average views per day since the upload'),
+        r?.views && pill(shortNum(r.views) + ' views', '', r.views.toLocaleString('en-US'))
+      ].filter(Boolean));
     });
   }
 
@@ -94,6 +137,10 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
         await navigator.clipboard.writeText(`ref: ${link} ${$('why').value.trim()}`.trim());
         status('Copied. Saving to library...');
         const r = await toTab(tab.id, { type: 'saveRef', note: $('why').value.trim() });
+        if (r?.ok && picked.size) {
+          await chrome.runtime.sendMessage({ type: 'refFolders', ids: [v.id], add: [...picked] });
+          picked.clear();
+        }
         r?.ok ? status(r.updated ? 'Already in library, note updated + copied' : 'Saved to library + copied')
           : status('Copied, but not saved to library: ' + (r?.error || 'reload the extension, then press F5 on YouTube'), false);
       } else if (act === 'tx') {
@@ -113,16 +160,16 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
         if (!c.items.length) return status('No video thumbnails on this page', false);
         if (btn.dataset.armed !== String(c.items.length)) {
           btn.dataset.armed = String(c.items.length);
-          btn.textContent = `Click again: download ${c.items.length} thumbnail${c.items.length === 1 ? '' : 's'}`;
+          btn.querySelector('span').textContent = `Click again: ${c.items.length} thumbnail${c.items.length === 1 ? '' : 's'}`;
           return status(`Folder: ${c.page}`);
         }
         delete btn.dataset.armed;
-        btn.textContent = '⬇ Download all thumbnails on page';
+        btn.querySelector('span').textContent = 'All thumbnails';
         status(`Downloading ${c.items.length} thumbnail${c.items.length === 1 ? '' : 's'}... (you can close this popup; the icon shows how many are left)`);
         $('bulkStop').hidden = false;
         const r = await chrome.runtime.sendMessage({ type: 'bulk', ...c });
         $('bulkStop').hidden = true;
-        r?.ok ? status(`${r.stopped ? 'Stopped' : 'Done'}: ${r.done}/${r.total} + _list.csv`) : status('Failed: ' + r?.error, false);
+        r?.ok ? status(`${r.stopped ? 'Stopped' : 'Done'}: ${r.done}/${r.total} + _list.csv${r.failed ? ` (${r.failed} failed)` : ''}`) : status('Failed: ' + r?.error, false);
       }
     } catch (err) {
       status(String(err.message || err), false);
@@ -143,13 +190,4 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
     status(`Bulk download running, ${r.left} left`);
   }, () => {});
 
-  // settings
-  const s = await chrome.storage.sync.get(DEFAULTS);
-  $('folder').value = s.folder;
-  for (const k of ['perChannel', 'shortsPortrait', 'hoverButton', 'toolbar', 'outlier', 'feedOutlier']) {
-    $(k).checked = s[k];
-    $(k).addEventListener('change', () => chrome.storage.sync.set({ [k]: $(k).checked }));
-  }
-  $('folder').addEventListener('change', () =>
-    chrome.storage.sync.set({ folder: $('folder').value.trim() || 'YTA' }));
 })();

@@ -7,19 +7,27 @@ const DEFAULTS = {
   hoverButton: true,      // ⬇ button on every thumbnail
   toolbar: true,          // toolbar on video/Shorts pages
   outlier: true,          // "x median" badge on a channel's Videos/Shorts tabs
-  feedOutlier: true       // the same badge on home, search, and suggested videos
+  feedOutlier: true,      // the same badge on home, search, and suggested videos
+  dim: 0,                 // fade videos below this outlier score on home, search, and suggested videos; 0 = off
+  collect: true,          // keep the videos and channels YouTube shows, for "Seen on YouTube"
+  theme: 'auto'           // Studio and popup: auto, light, or dark
 };
 
 const getSettings = () => chrome.storage.sync.get(DEFAULTS);
 
 // ---------- util ----------
+// A file or folder name that Chrome accepts. One bad character and it refuses the whole download ("Invalid filename"),
+// including the invisible ones inside emoji such as 🤷‍♂️ and in Arabic or Hebrew titles.
 const clean = (s, max = 100) =>
   String(s || '')
-    .replace(/[\u0000-\u001f<>:"/\\|?*~]+/g, ' ')
+    .replace(/[\p{Cf}\p{Cs}\p{Noncharacter_Code_Point}]+/gu, '')
+    .replace(/[\p{Cc}<>:"/\\|?*~]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max)
-    .replace(/^[.\s]+|[.\s]+$/g, '');
+    .replace(/[\ud800-\udbff]$/, '') // half an emoji, cut by the limit
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .replace(/^(con|prn|aux|nul|com\d|lpt\d)(?=\.|$)/i, '$1_'); // reserved by Windows, refused everywhere
 
 function buildPath(s, sub, channel, file) {
   const parts = String(s.folder || 'YTA').split(/[\\/]+/).map(p => clean(p, 60)).filter(Boolean);
@@ -123,7 +131,7 @@ async function saveBulk({ items, page }) {
   const s = await getSettings();
   const folderName = clean(page, 60) || 'page';
   const rows = [['no', 'id', 'title', 'views', 'x_median', 'url', 'file']];
-  let done = 0;
+  let done = 0, failed = 0;
   try {
     for (const [i, it] of items.entries()) {
       if (bulkStop) break;
@@ -131,11 +139,11 @@ async function saveBulk({ items, page }) {
       chrome.action.setBadgeText({ text: String(items.length - i) });
       chrome.action.setBadgeBackgroundColor({ color: '#c00' });
       const t = await bestThumb(it.id, it.isShort, s.shortsPortrait);
-      const file = `${String(i + 1).padStart(3, '0')} ${clean(it.title, 90) || it.id} [${it.id}].jpg`;
+      let file = `${String(i + 1).padStart(3, '0')} ${clean(it.title, 90) || it.id} [${it.id}].jpg`;
       try {
         await download(t.url, buildPath(s, 'thumbnail', folderName, file));
         done++;
-      } catch (e) { console.warn('failed', it.id, e); }
+      } catch (e) { console.warn('failed', it.id, e); failed++; file = ''; }
       rows.push([i + 1, it.id, it.title || '', it.views ?? '', it.ratio ?? '',
         (it.isShort ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + it.id, file]);
       await sleep(150);
@@ -149,7 +157,7 @@ async function saveBulk({ items, page }) {
     bulkRunning = false;
     monBadge();
   }
-  return { ok: true, done, total: items.length, stopped: bulkStop };
+  return { ok: true, done, failed, total: items.length, stopped: bulkStop };
 }
 
 async function saveText({ sub, id, title, channel, ext, text }) {
@@ -163,12 +171,15 @@ async function saveText({ sub, id, title, channel, ext, text }) {
   return { ok: true, file };
 }
 
-// Views + channel from the watch page. The player data of Shorts has no view count.
+// Views, channel, and upload date from the watch page. The player data of Shorts has no view count.
+// published: undefined = could not be read this time, null = this video is gone.
 async function pageStats(id) {
   const html = await (await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, { credentials: 'include', signal: AbortSignal.timeout(15000) })).text();
   return {
     views: +(html.match(/"originalViewCount":"(\d+)"/)?.[1] || 0) || null,
-    channelId: html.match(/"channelId":"(UC[\w-]{22})"/)?.[1] || ''
+    channelId: html.match(/"channelId":"(UC[\w-]{22})"/)?.[1] || '',
+    published: Date.parse(html.match(/"(?:publishDate|uploadDate)":"([^"]+)"/)?.[1])
+      || (/"playabilityStatus":\{"status":"ERROR"/.test(html) ? null : undefined)
   };
 }
 
@@ -182,8 +193,13 @@ async function fetchDetails(id) {
   return pr;
 }
 
+const publishedOf = pr => {
+  const mf = pr.microformat?.playerMicroformatRenderer || {};
+  return Date.parse(mf.publishDate || mf.uploadDate) || undefined;
+};
+
 // ---------- messages from content script / popup ----------
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const run = {
     thumb: saveThumb,
     frame: saveFrame,
@@ -200,10 +216,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     ...MON_HANDLERS,
     ...LIB_HANDLERS,
     ...SCORE_HANDLERS,
+    ...NICHE_HANDLERS,
     ...SYNC_HANDLERS
   }[msg?.type];
   if (!run) return false;
-  run(msg).then(reply, e => reply({ ok: false, error: String(e?.message || e) }));
+  run(msg, sender).then(reply, e => reply({ ok: false, error: String(e?.message || e) }));
   return true;
 });
 
@@ -248,5 +265,5 @@ chrome.commands.onCommand.addListener(async cmd => {
   }
 });
 
-// Channel monitor, library, channel medians, sync (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
-if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'library.js', 'score.js', 'auth.js', 'sync.js');
+// Channel monitor, collection, library, channel medians, niche finder, sync (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
+if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('views.js', 'monitor.js', 'db.js', 'folders.js', 'library.js', 'score.js', 'niche.js', 'auth.js', 'sync.js');

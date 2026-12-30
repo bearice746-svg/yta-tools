@@ -7,7 +7,7 @@
 const SYNC_FILE = 'yta-sync.json';
 const SYNC_FORMAT = 1;
 const SYNC_ALARM = 'yta-sync';
-const SYNC_SECTIONS = ['refs', 'refimg', 'watch', 'hits', 'settings', 'mock'];
+const SYNC_SECTIONS = ['refs', 'refimg', 'chans', 'watch', 'hits', 'settings', 'mock'];
 const SYNC_KEEP_DELETED = 90 * 864e5; // a browser offline for longer may bring removed items back
 const DRIVE_FILES = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -91,7 +91,7 @@ async function syncReadLocal() {
     ...all.mock, avatar: await img(all.mock.avatar),
     variants: await Promise.all((all.mock.variants || []).map(async v => ({ ...v, img: await img(v.img) })))
   };
-  return { data: { refs: byId(all.refs), refimg, watch: byId(all.watch), hits: byId(all.hits), settings, mock }, imgs };
+  return { data: { refs: byId(all.refs), refimg, chans: byId(all.chans), watch: byId(all.watch), hits: byId(all.hits), settings, mock }, imgs };
 }
 
 // Records what changed here since the last sync: new or changed items get time t, removed ones a marker.
@@ -130,6 +130,7 @@ function syncParse(text) {
   const ok = {
     refs: (id, d) => VIDEO_ID.test(id) && d.id === id,
     refimg: (id, d) => VIDEO_ID.test(id) && /^[0-9a-f]{32}$/.test(d),
+    chans: (id, d) => CHANNEL_ID.test(id) && d.id === id,
     watch: (id, d) => CHANNEL_ID.test(id) && d.id === id,
     hits: (id, d) => VIDEO_ID.test(id) && d.id === id && CHANNEL_ID.test(d.ch),
     settings: (id, d) => Object.hasOwn(defs, id) && typeof d === typeof defs[id],
@@ -167,6 +168,7 @@ function syncApply(next, imgs, seen) {
     if (set.watch || syncKey(next.hits) !== syncKey(seen.hits))
       set.hits = Object.values(next.hits).filter(h => channels.has(h.ch)).sort((a, b) => b.foundAt - a.foundAt).slice(0, 300);
     if (syncKey(next.refs) !== syncKey(seen.refs)) set.refs = Object.values(next.refs).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    if (syncKey(next.chans) !== syncKey(seen.chans)) set.chans = Object.values(next.chans).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
     for (const id in seen.refimg) if (!Object.hasOwn(next.refimg, id)) remove.push('refimg:' + id);
     for (const [id, h] of Object.entries(next.refimg)) if (seen.refimg[id] !== h && imgs[h]) set['refimg:' + id] = imgs[h];
     if (syncKey(next.mock) !== syncKey(seen.mock)) {
@@ -291,7 +293,7 @@ const SYNC_HANDLERS = {
   }
 };
 
-const SYNC_LOCAL_KEYS = ['refs', 'watch', 'hits', 'mock'];
+const SYNC_LOCAL_KEYS = ['refs', 'chans', 'watch', 'hits', 'mock'];
 chrome.storage.onChanged.addListener((ch, area) => {
   const keys = Object.keys(ch);
   if (area === 'local' ? keys.some(k => SYNC_LOCAL_KEYS.includes(k) || k.startsWith('refimg:'))

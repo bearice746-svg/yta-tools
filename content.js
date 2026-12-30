@@ -3,16 +3,17 @@
   if (window.__ytaContent) return;
   window.__ytaContent = true;
 
-  const DEFAULTS = { folder: 'YTA', perChannel: true, shortsPortrait: true, hoverButton: true, toolbar: true, outlier: true, feedOutlier: true };
+  const DEFAULTS = { folder: 'YTA', perChannel: true, shortsPortrait: true, hoverButton: true, toolbar: true, outlier: true, feedOutlier: true, dim: 0, collect: true };
   let S = { ...DEFAULTS };
   chrome.storage.sync.get(DEFAULTS).then(v => { S = v; refresh(); });
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area === 'local') {
       if (ch.mock) { MOCK = ch.mock.newValue || null; clearMock(); applyMock(); }
+      if (ch.refs || ch.chans) loadSaved();
       return;
     }
     for (const k in ch) if (k in S) S[k] = ch[k].newValue;
-    if (!S.hoverButton) document.querySelectorAll('.yta-dl').forEach(e => e.remove());
+    if (!S.hoverButton) document.querySelectorAll('.yta-dl, .yta-star').forEach(e => e.remove());
     refresh();
   });
 
@@ -84,34 +85,157 @@
     } else toast('Failed: ' + (r?.error || 'no response, reload the tab'), true);
   }
 
-  // The ⬇ button appears when hovering any thumbnail (home, search, channel, suggestions, Shorts).
+  // Which videos and channels are in the Studio library, to show it on the save buttons.
+  let savedIds = new Set(), savedRefs = []; // savedRefs: only the id, folders, and note of each
+  async function loadSaved() {
+    const { refs = [], chans = [] } = await chrome.storage.local.get(['refs', 'chans']);
+    savedRefs = [...refs, ...chans].map(r => ({ id: r.id, folders: foldersOf(r), note: r.note || '' }));
+    savedIds = new Set(savedRefs.map(r => r.id));
+    drawFolders();
+    drawSaved();
+  }
+  loadSaved();
+
+  // Saves a video without opening it. The background looks up its title, channel, and views.
+  async function doStar(v, btn) {
+    if (savedIds.has(v.id)) return openFolders(v.id, 'In your library');
+    if (btn.classList.contains('busy')) return;
+    closeFolders(); // still open for the previous video: a folder picked now would go to the wrong one
+    btn.classList.add('busy');
+    const r = await send({ type: 'refAdd', ...v });
+    btn.classList.remove('busy');
+    if (!r?.ok) return toast('Not saved to library: ' + (r?.error || 'no response, reload the tab'), true);
+    savedIds.add(v.id);
+    markStar(btn);
+    openFolders(v.id, 'Saved to library');
+  }
+
+  // Small panel after saving: write why it is interesting, put it in a folder, or do nothing and it closes by itself.
+  // link = also copy "ref: <link> <reason>" when the note is saved (the Save button on a video page).
+  let folderFor = null, folderTimer;
+  const noteField = () => document.querySelector('#yta-folders .yta-note');
+  function openFolders(id, text, link = '') {
+    if (folderFor && folderFor !== id) closeFolders();
+    folderFor = id;
+    let p = document.getElementById('yta-folders');
+    if (!p) {
+      p = document.createElement('div');
+      p.id = 'yta-folders';
+      p.innerHTML = `<div class="yta-fhead"></div><input class="yta-note" placeholder="Why is it interesting?" maxlength="5000">
+        <div class="yta-fchips"></div><input class="yta-fnew" placeholder="New folder, then Enter" maxlength="40">`;
+      const add = p.querySelector('.yta-fnew'), note = p.querySelector('.yta-note');
+      p.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (b) setFolder(b.dataset.name, !b.classList.contains('on'));
+      });
+      // Typing here must not trigger YouTube's shortcuts (k = pause, f = full screen).
+      for (const type of ['keydown', 'keyup', 'keypress']) p.addEventListener(type, e => {
+        e.stopPropagation();
+        if (type !== 'keydown' || e.isComposing) return;
+        if (e.key === 'Escape') closeFolders();
+        if (e.key === 'Enter' && e.target === add && folderName(add.value)) { setFolder(folderName(add.value), true); add.value = ''; }
+        if (e.key === 'Enter' && e.target === note) { saveNote(true); note.blur(); }
+      });
+      note.addEventListener('change', () => saveNote());
+      p.addEventListener('mouseenter', () => clearTimeout(folderTimer));
+      p.addEventListener('mouseleave', closeFoldersSoon);
+      p.addEventListener('focusout', closeFoldersSoon);
+      document.body.appendChild(p);
+    }
+    p.dataset.link = link;
+    p.querySelector('.yta-fhead').textContent = text;
+    p.querySelector('.yta-fnew').value = '';
+    const note = noteField();
+    note.value = note.dataset.saved = savedRefs.find(r => r.id === id)?.note || '';
+    drawFolders();
+    if (link) note.focus();
+    closeFoldersSoon();
+  }
+  async function saveNote(enter) {
+    const f = noteField(), id = folderFor;
+    if (!f || !id) return;
+    const note = f.value.trim(), link = f.parentElement.dataset.link;
+    if (note === f.dataset.saved.trim()) return;
+    f.dataset.saved = note;
+    const copied = enter && link && await copy(`ref: ${link} ${note}`.trim());
+    const r = await send({ type: 'refNote', id, note });
+    toast(r?.ok ? 'Note saved' + (copied ? ' + copied' : '') : 'Note not saved: ' + (r?.error || 'no response, reload the tab'), !r?.ok);
+  }
+  function closeFolders() {
+    clearTimeout(folderTimer);
+    saveNote(); // what was typed is never lost
+    folderFor = null;
+    document.getElementById('yta-folders')?.remove();
+  }
+  function closeFoldersSoon() {
+    clearTimeout(folderTimer);
+    folderTimer = setTimeout(() => {
+      const p = document.getElementById('yta-folders');
+      if (p && !p.matches(':hover') && !p.contains(document.activeElement)) closeFolders();
+    }, 6000);
+  }
+  function drawFolders() {
+    const box = document.querySelector('#yta-folders .yta-fchips');
+    if (!box || !folderFor) return;
+    const ref = savedRefs.find(r => r.id === folderFor), all = folderList(savedRefs);
+    // The folders it is in, then the ones used most recently.
+    const list = [...all.filter(f => inFolder(ref, f.name)), ...all.filter(f => !inFolder(ref, f.name))].slice(0, 12);
+    box.replaceChildren(...list.map(f => {
+      const b = document.createElement('button');
+      b.dataset.name = f.name;
+      b.textContent = (inFolder(ref, f.name) ? '✓ ' : '') + f.name;
+      b.classList.toggle('on', inFolder(ref, f.name));
+      return b;
+    }));
+  }
+  async function setFolder(name, on) {
+    const r = await send({ type: 'refFolders', ids: [folderFor], [on ? 'add' : 'remove']: [name] });
+    if (!r?.ok) toast('Folder not changed: ' + (r?.error || 'no response, reload the tab'), true);
+    closeFoldersSoon();
+  }
+
+  // YouTube reuses cards for other videos, so look at the link again each time.
+  function markStar(b) {
+    const saved = savedIds.has(parseVideo(b.closest('a[href]')?.href || '')?.id);
+    b.classList.toggle('saved', saved);
+    b.title = saved ? 'In your library (YTA)' : 'Save to library (YTA)';
+  }
+
+  // The download and save buttons appear when hovering any thumbnail (home, search, channel, suggestions, Shorts).
   const MEDIA = 'img, video, yt-image, yt-thumbnail-view-model';
   document.addEventListener('mouseover', e => {
     if (!S.hoverButton) return;
     const a = e.target.closest?.('a[href]');
-    if (!a || a.querySelector(':scope > .yta-dl')) return;
+    if (!a) return;
+    const star = a.querySelector(':scope > .yta-star');
+    if (star) return markStar(star);
     if (!parseVideo(a.href) || !a.querySelector(MEDIA)) return;
-    const r = a.getBoundingClientRect();
+    // The video preview that covers a thumbnail (home, search) is a link without a height of its own. Making it
+    // position:relative would collapse the video inside.
+    const flat = !a.offsetHeight && a.querySelector('video');
+    const r = (flat || a).getBoundingClientRect();
     if (r.width < 100 || r.height < 56) return;
-    makeHost(a);
-    const b = document.createElement('div');
-    b.className = 'yta-dl';
-    b.setAttribute('role', 'button');
-    b.title = 'Download thumbnail (YTA)';
-    b.textContent = '⬇';
-    a.appendChild(b);
+    if (flat) a.classList.add('yta-host'); else makeHost(a);
+    for (const [cls, icon] of [['yta-dl', 'download'], ['yta-star', 'library']]) {
+      const b = document.createElement('div');
+      b.className = cls;
+      b.setAttribute('role', 'button');
+      b.innerHTML = ytaIcon(icon);
+      a.appendChild(b);
+      if (cls === 'yta-star') markStar(b); else b.title = 'Download thumbnail (YTA)';
+    }
   }, { passive: true });
 
-  // Catch clicks on the button before YouTube can open the video.
+  // Catch clicks on the buttons before YouTube can open the video.
   for (const type of ['click', 'auxclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']) {
     window.addEventListener(type, e => {
-      const b = e.target.closest?.('.yta-dl');
+      const b = e.target.closest?.('.yta-dl, .yta-star');
       if (!b) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (type === 'click') {
         const v = parseVideo(b.closest('a[href]')?.href || '');
-        if (v) doThumb(v, b);
+        if (v) (b.classList.contains('yta-star') ? doStar : doThumb)(v, b);
       }
     }, true);
   }
@@ -173,15 +297,19 @@
     return (h ? `${h}:${String(m).padStart(2, '0')}` : m) + ':' + String(x).padStart(2, '0');
   }
 
+  async function videoData(id) {
+    const pr = await pagePR(id);
+    if (pr) return pr;
+    const r = await send({ type: 'details', id });
+    if (!r?.ok) throw new Error(r?.error || 'could not read video data');
+    return r.pr;
+  }
+  const publishedOf = mf => Date.parse(mf?.publishDate || mf?.uploadDate) || undefined;
+
   async function infoText() {
     const v = parseVideo(location.href);
     if (!v) throw new Error('Open a video or Shorts page first');
-    let pr = await pagePR(v.id);
-    if (!pr) {
-      const r = await send({ type: 'details', id: v.id });
-      if (!r?.ok) throw new Error(r?.error || 'could not read video data');
-      pr = r.pr;
-    }
+    const pr = await videoData(v.id);
     const d = pr.videoDetails, mf = pr.microformat?.playerMicroformatRenderer || {};
     const views = +d.viewCount || (await send({ type: 'stats', id: v.id }))?.views || null;
     const pub = (mf.publishDate || mf.uploadDate || '').slice(0, 10);
@@ -217,24 +345,20 @@
   async function saveRef(note) {
     const v = parseVideo(location.href);
     if (!v) return { ok: false, error: 'Open a video or Shorts page first' };
-    const d = (await pagePR(v.id))?.videoDetails;
-    const info = d && { title: d.title, channel: d.author, channelId: d.channelId, views: +d.viewCount || null };
+    const pr = await pagePR(v.id), d = pr?.videoDetails;
+    const info = d && { title: d.title, channel: d.author, channelId: d.channelId, views: +d.viewCount || null, published: publishedOf(pr.microformat?.playerMicroformatRenderer) };
     return send({ type: 'refAdd', ...v, note, info });
   }
 
   async function refClick(btn) {
     const v = parseVideo(location.href);
     if (!v) return toast('Open a video or Shorts page first', true);
-    const { refs = [] } = await chrome.storage.local.get('refs');
-    const why = prompt('Why is it interesting? (optional)', refs.find(r => r.id === v.id)?.note || '');
-    if (why === null) return;
-    const note = why.trim();
-    const copied = await copy(`ref: ${videoUrl(v)} ${note}`.trim());
+    const link = videoUrl(v), copied = await copy(`ref: ${link} ${savedRefs.find(r => r.id === v.id)?.note || ''}`.trim());
     btn?.classList.add('busy');
-    const r = await saveRef(note);
+    const r = await saveRef();
     btn?.classList.remove('busy');
     if (!r?.ok) return toast('Not saved to library: ' + (r?.error || 'no response, reload the tab'), true);
-    toast((r.updated ? 'Already in library, note updated' : 'Saved to library') + (copied ? ' + copied' : ''));
+    openFolders(v.id, (r.updated ? 'In your library' : 'Saved to library') + (copied ? ', link copied' : ''), link);
   }
 
   // ---------- 5. outlier badges on a channel's Videos/Shorts/Live tabs ----------
@@ -248,19 +372,6 @@
     return (el.innerText || '') + '\n' + labels.join('\n');
   }
 
-  function parseViews(text) {
-    // Newer layout: "1.7M" with "1y ago" on the next line, without the word "views". Checked first,
-    // because a description or title can also say something like "1 million views".
-    const c = text.match(/(?:^|\n)[ \t]*(\d[\d.,]*)([KMB])?[ \t]*\n+[^\n]{0,30}\bago\b/);
-    if (c) return Math.round(parseFloat(c[1].replace(/,/g, '')) * ({ K: 1e3, M: 1e6, B: 1e9 }[c[2]] || 1));
-    const last = (re) => { let m = null; for (const x of text.matchAll(re)) m = x; return m; };
-    const m = last(/(\d[\d.,]*)\s*(K|M|B|thousand|million|billion)?\s*views?\b/gi);
-    if (m) return Math.round(parseFloat(m[1].replace(/,/g, '')) *
-      ({ k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9 }[(m[2] || '').toLowerCase()] || 1));
-    if (/no views/i.test(text)) return 0;
-    return null;
-  }
-
   const median = arr => {
     const s = [...arr].sort((a, b) => a - b), n = s.length;
     return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0;
@@ -271,36 +382,104 @@
     return null;
   }
 
+  function cardTitle(box, a) {
+    const t = box?.querySelector('#video-title, h3 a[title], h3, .yt-lockup-metadata-view-model__title, [class*="MetadataTitle"]');
+    return (t?.getAttribute('title') || t?.textContent || a.getAttribute('aria-label') || a.title || '').replace(/\s+/g, ' ').trim();
+  }
+
+  // Cards of channels whose median is known go to the collection behind "Seen on YouTube": each once per page load, a few seconds apart.
+  const noted = new Set();
+  let toNote = [], noteLater = 0;
+  function noteCard(card) {
+    if (!S.collect || noted.has(card.id) || !card.path) return;
+    noted.add(card.id);
+    const time = card.text.match(/(?:^|\n)[ \t]*((?:\d{1,2}[:.])?\d{1,2}[:.]\d\d)[ \t]*(?=\n|$)/)?.[1];
+    toNote.push({ id: card.id, path: card.path, tab: card.tab, title: cardTitle(card.el, card.a), views: card.views, days: card.days, d: time ? time.split(/[:.]/).reduce((x, n) => x * 60 + +n, 0) : null });
+    noteLater ||= setTimeout(() => { noteLater = 0; send({ type: 'seen', items: toNote.splice(0, 200) }); }, 4000);
+  }
+
   const clearBadges = () => document.querySelectorAll('.yta-badge').forEach(b => b.remove());
 
-  function setBadge(a, v, med, source, id) {
-    const r = v / med;
+  // days = how old the card says the video is, or null.
+  // dim = also fade the card when its score is below the chosen one (content.css does it, so it goes away with the badge).
+  function setBadge(a, v, med, source, id, days, dim) {
+    const r = v / med, rate = perDay(v, days);
     let b = a.querySelector(':scope > .yta-badge');
     if (!b) { b = document.createElement('div'); makeHost(a); a.appendChild(b); }
     // Only write when different, so the MutationObserver doesn't trigger endless rescans.
-    const cls = 'yta-badge ' + (r >= 3 ? 'hot' : r >= 1.5 ? 'good' : r < 0.5 ? 'low' : 'mid');
-    const txt = r < 0.1 ? '<0.1x' : (r >= 10 ? Math.round(r) : r.toFixed(1)) + 'x';
-    const tip = `${fmtNum(v)} views, median of ${source} = ${fmtNum(Math.round(med))}`;
+    const cls = 'yta-badge ' + ratioLevel(r) + (dim && S.dim > 0 && r < S.dim ? ' yta-dim' : '');
+    const txt = ratioText(r) + (rate != null ? ` ${shortNum(rate)}/day` : '');
+    const tip = `${fmtNum(v)} views, median of ${source} = ${fmtNum(Math.round(med))}` + (rate != null ? `\nAbout ${fmtNum(rate)} views per day since the upload` : '');
     if (b.className !== cls) b.className = cls;
-    if (b.textContent !== txt) b.textContent = txt;
+    if (b.textContent !== txt) {
+      const x = document.createElement('b');
+      x.textContent = ratioText(r);
+      b.replaceChildren(x, txt.slice(x.textContent.length));
+    }
     if (b.title !== tip) b.title = tip;
     if (b.dataset.id !== id) b.dataset.id = id;
   }
 
-  function scanOutliers() {
+  // YouTube reuses cards for other videos: drop badges that belong to the previous one, also off screen.
+  function dropOldBadges() {
+    for (const b of document.querySelectorAll('.yta-badge')) {
+      if (parseVideo(b.closest('a[href]')?.href || '')?.id !== b.dataset.id) b.remove();
+    }
+  }
+
+  const medians = new Map(); // "@handle", "@handle/shorts", or video id -> { m, n, path, id, subs }
+  let feedWait = 0;
+
+  const medOf = r => r?.ok ? { m: r.m, n: r.n, path: r.path, id: r.id, subs: r.subs } : { m: null, n: 0 };
+  // The median of a channel's latest uploads of one kind (videos, shorts, streams): the same number everywhere.
+  // null = unknown (too few uploads), undefined = YouTube can't be asked right now.
+  const medAsked = new Map();
+  async function channelMedian(path, tab) {
+    const key = tab === 'videos' ? path : `${path}/${tab}`;
+    if (!medians.has(key) && !medAsked.has(key)) {
+      if (Date.now() < feedWait) return undefined;
+      medAsked.set(key, send({ type: 'median', path, tab }).then(r => {
+        medAsked.delete(key);
+        if (r?.wait) feedWait = Date.now() + r.wait;
+        else medians.set(key, medOf(r));
+      }));
+    }
+    await medAsked.get(key);
+    const med = medians.get(key);
+    return med ? (med.m ? { ...med, what: { videos: 'videos', shorts: 'Shorts', streams: 'live streams' }[tab] } : null) : undefined;
+  }
+  const channelInfo = (path, tab) => medians.get(tab === 'videos' ? path : `${path}/${tab}`);
+  async function gridMedian() {
+    const g = location.pathname.match(GRID_RE);
+    if (!g) return null;
+    let path = g[1];
+    try { path = decodeURIComponent(path); } catch {}
+    return channelMedian(path, g[2]);
+  }
+
+  async function scanOutliers() {
     if (!GRID_RE.test(location.pathname)) return scanFeed();
     if (!S.outlier) return clearBadges();
+    const page = location.pathname;
+    const latest = await gridMedian();
+    if (location.pathname !== page || !S.outlier) return;
+    dropOldBadges();
     const data = [];
     for (const el of document.querySelectorAll(ITEM_SEL)) {
       if (!isVisible(el)) continue;
-      const v = parseViews(viewText(el));
-      if (v != null) data.push({ el, v });
+      const text = viewText(el), v = parseViews(text);
+      if (v != null) data.push({ el, v, text, days: parseAge(text) });
     }
-    if (data.length < 6) return;
-    const med = median(data.map(d => d.v)) || 1;
-    for (const { el, v } of data) {
+    // Without it, compare with the videos on screen. Sorted by Popular that median is too high, but it is all there is.
+    if (!latest && data.length < 6) return;
+    const med = latest?.m || median(data.map(d => d.v)) || 1;
+    const source = latest ? `the channel's ${latest.n} latest ${latest.what}` : `${data.length} visible videos`;
+    for (const { el, v, text, days } of data) {
       const a = thumbAnchor(el);
-      if (a) setBadge(a, v, med, `${data.length} visible videos`, parseVideo(a.href).id);
+      if (!a) continue;
+      const { id } = parseVideo(a.href);
+      setBadge(a, v, med, source, id, days);
+      if (latest && !el.hasAttribute('data-yta-mock')) noteCard({ el, a, id, text, views: v, days, path: latest.path, tab: location.pathname.match(GRID_RE)[2] });
     }
   }
 
@@ -308,26 +487,22 @@
   // each channel's median. Only for cards on screen, one at a time.
   const FEED_SEL = 'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, #secondary yt-lockup-view-model';
   const feedOk = () => S.feedOutlier && (['/', '/results', '/watch'].includes(location.pathname) || location.pathname.startsWith('/feed/'));
-  const medians = new Map(); // "@handle" or video id -> { m, n }
-  let feedBusy = false, feedWait = 0;
+  let feedBusy = false;
 
   function feedCards() {
-    // YouTube reuses cards for other videos: drop badges that belong to the previous one, also off screen.
-    for (const b of document.querySelectorAll('.yta-badge')) {
-      if (parseVideo(b.closest('a[href]')?.href || '')?.id !== b.dataset.id) b.remove();
-    }
+    dropOldBadges();
     const cards = [];
     for (const el of document.querySelectorAll(FEED_SEL)) {
       const box = el.getBoundingClientRect();
       if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
       const a = thumbAnchor(el), v = a && parseVideo(a.href);
       if (!v || v.isShort) continue;
-      const views = el.hasAttribute('data-yta-mock') ? null : parseViews(viewText(el));
+      const text = el.hasAttribute('data-yta-mock') ? '' : viewText(el), views = parseViews(text);
       if (views == null) { a.querySelector(':scope > .yta-badge')?.remove(); continue; }
       const link = el.querySelector('a[href^="/@"], a[href^="/channel/UC"], a[href^="/c/"], a[href^="/user/"]')?.getAttribute('href') || '';
       let path = link.match(/^\/(@[^/?#]+|(?:channel|c|user)\/[^/?#]+)/)?.[1] || '';
       try { path = decodeURIComponent(path); } catch {}
-      cards.push({ a, id: v.id, views, path, key: path || v.id });
+      cards.push({ el, a, text, id: v.id, views, days: parseAge(text), path, key: path || v.id });
     }
     return cards;
   }
@@ -341,13 +516,15 @@
         let next = null;
         for (const c of feedCards()) { // read the page again each time: the user keeps scrolling
           const med = medians.get(c.key);
-          if (med?.m) setBadge(c.a, c.views, med.m, `the channel's ${med.n} latest videos`, c.id);
-          else if (!med) next ??= c;
+          if (med?.m) {
+            setBadge(c.a, c.views, med.m, `the channel's ${med.n} latest videos`, c.id, c.days, true);
+            noteCard({ ...c, path: med.path, tab: 'videos' });
+          } else if (!med) next ??= c;
         }
         if (!next || Date.now() < feedWait) break;
         const r = await send({ type: 'median', id: next.id, path: next.path });
         if (r?.wait) { feedWait = Date.now() + r.wait; break; }
-        const med = r?.ok ? { m: r.m, n: r.n } : { m: null, n: 0 };
+        const med = medOf(r);
         medians.set(next.key, med);
         if (r?.path) medians.set(r.path, med);
       }
@@ -371,7 +548,8 @@
     return t || 'YouTube';
   }
 
-  function collect() {
+  async function collect() {
+    const latest = await gridMedian();
     const seen = new Set(), items = [];
     for (const a of document.querySelectorAll('a[href]')) {
       const v = parseVideo(a.href);
@@ -379,12 +557,10 @@
       if (a.closest('ytd-video-preview, #video-preview, ytd-miniplayer, #yta-bar')) continue;
       seen.add(v.id);
       const box = a.closest(BOX_SEL);
-      const t = box?.querySelector('#video-title, h3 a[title], h3, .yt-lockup-metadata-view-model__title, [class*="MetadataTitle"]');
-      const title = (t?.getAttribute('title') || t?.textContent || a.getAttribute('aria-label') || a.title || '').replace(/\s+/g, ' ').trim();
-      items.push({ ...v, title, views: box ? parseViews(viewText(box)) : null });
+      items.push({ ...v, title: cardTitle(box, a), views: box ? parseViews(viewText(box)) : null });
     }
     if (GRID_RE.test(location.pathname)) {
-      const med = median(items.filter(i => i.views != null).map(i => i.views));
+      const med = latest?.m || median(items.filter(i => i.views != null).map(i => i.views));
       if (med) for (const i of items) if (i.views != null) i.ratio = +(i.views / med).toFixed(2);
     }
     return { items, page: pageName() };
@@ -505,7 +681,7 @@
       const t = await saveTranscript();
       const ok = await copy(t.md);
       toast(ok ? `Transcript saved + copied (${t.count} lines, ${t.words.toLocaleString('en-US')} words)`
-        : 'Transcript saved to Downloads. Click 📝 again to copy it.', false);
+        : 'Transcript saved to Downloads. Click Transcript again to copy it.', false);
     } catch (e) { toast(e.message, true); }
     btn?.classList.remove('busy');
   }
@@ -622,7 +798,7 @@
       if (!i.classList.contains('yta-ov')) overlayImg(el, i, MOCK.avatar, 'avatar');
     }
     if (MOCK.views) {
-      const viewsRe = /view/i;
+      const viewsRe = /view|ditonton/i;
       const span = [...el.querySelectorAll('yt-content-metadata-view-model [aria-label]')].find(n => viewsRe.test(n.getAttribute('aria-label')))
         || el.querySelector('#metadata-line span.inline-metadata-item')
         || el.querySelector('[class*="SubheadPartText"]');
@@ -667,7 +843,7 @@
   for (const type of ['click', 'auxclick', 'mousedown', 'pointerdown', 'mouseup', 'pointerup']) {
     window.addEventListener(type, e => {
       const m = e.target.closest?.('[data-yta-mock]');
-      if (!m || e.target.closest('.yta-dl')) return;
+      if (!m || e.target.closest('.yta-dl, .yta-star')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (type === 'click') toast(`This is test thumbnail ${m.getAttribute('data-yta-mock')} (YTA)`);
@@ -677,47 +853,135 @@
     window.addEventListener(type, e => { if (e.target.closest?.('[data-yta-mock]')) e.stopImmediatePropagation(); }, true);
   }
 
-  // ---------- toolbar on video / Shorts pages ----------
+  // ---------- research panel on video pages (a row of buttons on Shorts) ----------
+  // Numbers of the open video. Shorts: only for the popup (more = true), because it takes an extra page load.
+  async function videoStats(v, more) {
+    const pr = more ? await videoData(v.id) : await pagePR(v.id);
+    if (!pr) return null; // the player has not loaded this video yet
+    const d = pr.videoDetails, mf = pr.microformat?.playerMicroformatRenderer || {};
+    const views = +d.viewCount || (more && (await send({ type: 'stats', id: v.id }))?.views) || null;
+    const published = publishedOf(mf);
+    let path = mf.ownerProfileUrl?.match(/youtube\.com\/(@[^/?#]+)/)?.[1] || 'channel/' + d.channelId;
+    try { path = decodeURIComponent(path); } catch {}
+    const tab = v.isShort ? 'shorts' : 'videos', med = await channelMedian(path, tab);
+    return { channelId: d.channelId, subs: channelInfo(path, tab)?.subs ?? null,
+      title: d.title, channel: d.author, views, rate: perDay(views, published ? (Date.now() - published) / 864e5 : null),
+      med: med?.m || null, ratio: views && med?.m ? views / med.m : null, later: med === undefined, tip: med ? `Median of the channel's ${med.n} latest ${med.what}` : '' };
+  }
+
+  let panel = null; // { id, tries, busy, next, stats } of the video the panel shows
+  function drawPanel(bar) {
+    const s = panel?.stats, set = (sel, text, title = '') => {
+      const e = bar.querySelector(sel);
+      if (e.textContent !== text) e.textContent = text;
+      if (e.title !== title) e.title = title;
+    };
+    const none = !s ? '' : s.later ? 'YouTube can\'t be asked for this channel right now, trying again later' : s.med ? '' : 'Too few uploads to compare with';
+    set('.yta-ch b', s?.channel || '');
+    set('.yta-ch span', s?.subs != null ? `${shortNum(s.subs)} subscribers` : '');
+    set('[data-n=ratio]', s?.ratio ? ratioText(s.ratio) : '–', s?.tip || none);
+    set('[data-n=rate]', s?.rate != null ? shortNum(s.rate) : '–', 'Average since the upload');
+    set('[data-n=views]', s?.views ? shortNum(s.views) : '–', s?.views ? fmtNum(s.views) : '');
+    set('[data-n=med]', s?.med ? shortNum(s.med) : '–', s?.tip || none);
+    const box = bar.querySelector('[data-n=ratio]').parentElement, cls = s?.ratio ? ratioLevel(s.ratio) : '';
+    if (box.className !== cls) box.className = cls;
+  }
+  async function fillPanel(v, bar) {
+    if (panel?.id !== v.id) { panel = { id: v.id, tries: 0, next: 0 }; drawPanel(bar); }
+    const p = panel;
+    if (p.busy || Date.now() < p.next || document.hidden) return;
+    p.busy = true;
+    // The player usually has the data within a few seconds. If not, load it separately, once.
+    const last = ++p.tries > 6;
+    const s = await videoStats(v, last).catch(() => null);
+    p.busy = false;
+    if (s) p.stats = s;
+    p.next = s?.later ? Math.max(feedWait, Date.now() + 6e4) : s || last ? Infinity : 0;
+    if (panel === p) { drawPanel(bar); drawSaved(); }
+  }
+  async function chanClick(btn) {
+    const id = panel?.stats?.channelId;
+    if (!id) return;
+    if (savedIds.has(id)) return openFolders(id, 'Channel in your library');
+    closeFolders();
+    btn.classList.add('busy');
+    const r = await send({ type: 'chanSave', id });
+    btn.classList.remove('busy');
+    if (!r?.ok) return toast('Channel not saved: ' + (r?.error || 'no response, reload the tab'), true);
+    openFolders(id, 'Channel saved to library');
+  }
+  const DIM = [[0, 'Off'], [1.5, '1.5x'], [2, '2x'], [3, '3x']];
+  function drawDim(bar) {
+    const box = bar.querySelector('.yta-dimrow'), show = S.feedOutlier;
+    if (box.hidden === show) box.hidden = !show;
+    for (const b of box.querySelectorAll('button')) if (b.classList.contains('on') !== (+b.dataset.dim === S.dim)) b.classList.toggle('on', +b.dataset.dim === S.dim);
+  }
+
+  // The save buttons show whether this video and its channel are in the library.
+  function drawSaved() {
+    const c = document.querySelector('#yta-bar .yta-chan'), ch = panel?.stats?.channelId;
+    if (c) {
+      const saved = savedIds.has(ch), text = saved ? 'Channel saved' : 'Save channel';
+      if (c.hidden !== !ch) c.hidden = !ch;
+      if (c.textContent !== text) c.textContent = text;
+      if (c.classList.contains('on') !== saved) c.classList.toggle('on', saved);
+    }
+    const b = document.querySelector('#yta-bar [data-act=ref]');
+    if (!b) return;
+    const saved = savedIds.has(parseVideo(location.href)?.id);
+    if (b.classList.contains('saved') !== saved) b.classList.toggle('saved', saved);
+    if (b.lastChild.textContent !== (saved ? 'Saved' : 'Save')) b.lastChild.textContent = saved ? 'Saved' : 'Save';
+  }
+
   function ensureBar() {
     const v = parseVideo(location.href);
     let bar = document.getElementById('yta-bar');
     if (!v || !S.toolbar) { bar?.remove(); return; }
     if (!bar) {
+      const tile = (n, name) => `<div><b data-n="${n}">–</b><span>${name}</span></div>`;
+      const button = (act, icon, name, title) => `<button data-act="${act}" title="${title}">${ytaIcon(icon)}<span>${name}</span></button>`;
       bar = document.createElement('div');
       bar.id = 'yta-bar';
       bar.innerHTML = `
-        <span class="yta-logo" title="Hide/show">YTA</span>
-        <button data-act="thumb" title="Download the highest-resolution thumbnail (Alt+Shift+D)">⬇ Thumbnail</button>
-        <button data-act="frame" title="Save the current frame as PNG (Alt+Shift+G)">📷 Frame</button>
-        <button data-act="info" title="Copy title, tags, description, views (Markdown)">📋 Info</button>
-        <button data-act="tx" title="Get transcript: save .md + copy">📝 Transcript</button>
-        <button data-act="ref" title="Save to the Studio library + copy 'ref: link reason'">⭐ Ref</button>`;
+        <div class="yta-head"><button class="yta-logo" title="YTA Tools: hide or show" aria-label="YTA Tools: hide or show">${YTA_LOGO}</button><span class="yta-ch"><b></b><span></span></span><button class="yta-chan" hidden></button></div>
+        <div class="yta-tiles">${tile('ratio', 'Outlier score')}${tile('rate', 'Views per day')}${tile('views', 'Views')}${tile('med', 'Channel median')}</div>
+        <div class="yta-acts">${button('ref', 'library', 'Save', "Save to the Studio library + copy 'ref: link reason'")}${button('thumb', 'download', 'Thumb', 'Download the highest-resolution thumbnail (Alt+Shift+D)')
+          }${button('frame', 'frame', 'Frame', 'Save the current frame as PNG (Alt+Shift+G)')}${button('info', 'info', 'Info', 'Copy title, tags, description, views (Markdown)')
+          }${button('tx', 'transcript', 'Transcript', 'Get transcript: save .md + copy')}${button('similar', 'search', 'Similar', 'Find similar videos in Studio')}</div>
+        <div class="yta-dimrow" title="Fades videos below this outlier score on home, search, and suggested videos">Dim below ${DIM.map(([n, t]) => `<button data-dim="${n}">${t}</button>`).join('')}</div>`;
       if (sessionStorage.getItem('yta-bar-min') === '1') bar.classList.add('min');
       bar.addEventListener('click', e => {
         if (e.target.closest('.yta-logo')) {
           bar.classList.toggle('min');
           sessionStorage.setItem('yta-bar-min', bar.classList.contains('min') ? '1' : '0');
-          return;
+          return ensureBar();
         }
-        const act = e.target.closest('button')?.dataset.act;
+        const btn = e.target.closest('button'), act = btn?.dataset.act;
+        if (btn?.classList.contains('yta-chan')) return chanClick(btn);
+        if (btn?.dataset.dim) return chrome.storage.sync.set({ dim: +btn.dataset.dim }).catch(() => toast('Not saved, try again in a minute', true));
         const cur = parseVideo(location.href);
         if (!act || !cur) return;
-        if (act === 'thumb') doThumb(cur, e.target.closest('button'));
+        if (act === 'thumb') doThumb(cur, btn);
         else if (act === 'frame') grabFrame();
         else if (act === 'info') copyInfo();
-        else if (act === 'ref') refClick(e.target.closest('button'));
-        else if (act === 'tx') transcriptClick(e.target.closest('button'));
+        else if (act === 'ref') refClick(btn);
+        else if (act === 'tx') transcriptClick(btn);
+        else if (act === 'similar') send({ type: 'openStudio', tab: 'similar/' + cur.id });
       });
+      panel = null;
     }
     // Dock it at the top of the right sidebar on a watch page; fall back to floating (Shorts, or page not ready yet).
     const anchor = v.isShort ? null : document.querySelector('ytd-watch-flexy:not([hidden]) #secondary-inner');
     if (anchor) {
       bar.classList.add('docked');
       if (anchor.firstElementChild !== bar) anchor.prepend(bar);
+      if (!bar.classList.contains('min')) fillPanel(v, bar);
     } else {
       bar.classList.remove('docked');
       if (bar.parentElement !== document.body) document.body.appendChild(bar);
     }
+    drawDim(bar);
+    drawSaved();
   }
 
   // ---------- messages from background / popup ----------
@@ -728,8 +992,13 @@
       infoText().then(text => reply({ ok: true, text }), e => reply({ ok: false, error: e.message }));
       return true;
     }
+    else if (m?.type === 'videoStats') {
+      const v = parseVideo(location.href);
+      (v ? videoStats(v, true) : Promise.reject(new Error('Open a video first'))).then(r => reply({ ok: true, ...r }), e => reply({ ok: false, error: e.message }));
+      return true;
+    }
     else if (m?.type === 'saveRef') { saveRef(m.note).then(reply); return true; }
-    else if (m?.type === 'collect') reply(collect());
+    else if (m?.type === 'collect') { collect().then(reply, e => reply({ ok: false, error: e.message })); return true; }
     else if (m?.type === 'getTranscript') {
       saveTranscript().then(t => reply({ ok: true, text: t.md, count: t.count, words: t.words }), e => reply({ ok: false, error: e.message }));
       return true;
