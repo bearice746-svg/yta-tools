@@ -39,13 +39,14 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
   $('watchBtn').hidden = !v && !/^https:\/\/www\.youtube\.com\/(@[^/]+|channel\/UC[\w-]{22}|c\/[^/]+|user\/[^/]+)/.test(url);
 
   // studio status
-  let { mock, hits = [], refs = [] } = await chrome.storage.local.get(['mock', 'hits', 'refs']);
+  let { mock, hits = [], refs = [], chans = [] } = await chrome.storage.local.get(['mock', 'hits', 'refs', 'chans']);
   const nVar = (mock?.variants || []).filter(x => x.img).length;
   $('mockOn').checked = !!mock?.enabled;
   const mockTitle = () => { $('mockState').title = $('mockOn').checked ? `On: ${nVar} test thumbnail${nVar === 1 ? '' : 's'} in the feed` : 'Show test thumbnails in the feed'; };
   mockTitle();
   $('monState').textContent = hits.filter(h => !h.seen).length || '';
-  $('libState').textContent = refs.length || '';
+  const drawCount = () => { $('libState').textContent = refs.length + chans.length || ''; };
+  drawCount();
   $('mockOn').onchange = async () => {
     const { mock: m } = await chrome.storage.local.get('mock');
     if (!m || !(m.variants || []).some(x => x.img)) {
@@ -63,7 +64,7 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
   // The open video: its numbers, and its folders. Folders picked before saving are used when it is saved.
   const saved = () => refs.find(r => r.id === v?.id), picked = new Set();
   function drawVideo() {
-    const ref = saved(), all = folderList(refs);
+    const ref = saved(), all = folderList([...refs, ...chans]);
     const names = [...all.map(f => f.name), ...[...picked].filter(p => !all.some(f => folderKey(f.name) === folderKey(p)))];
     const on = n => ref ? inFolder(ref, n) : picked.has(n);
     $('refLabel').textContent = ref ? 'Saved' : 'Save';
@@ -82,7 +83,7 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
     }), input);
   }
   async function pickFolder(name, on) {
-    name = folderList(refs).find(f => folderKey(f.name) === folderKey(name))?.name || name;
+    name = folderList([...refs, ...chans]).find(f => folderKey(f.name) === folderKey(name))?.name || name;
     if (!saved()) { on ? picked.add(name) : picked.delete(name); return drawVideo(); }
     const r = await chrome.runtime.sendMessage({ type: 'refFolders', ids: [v.id], [on ? 'add' : 'remove']: [name] });
     r?.ok ? status(on ? `Added to "${name}"` : `Taken out of "${name}"`) : status('Folder not changed: ' + r?.error, false);
@@ -91,9 +92,10 @@ const toTab = (tabId, msg) => chrome.tabs.sendMessage(tabId, msg)
     if (saved()) $('why').value = saved().note;
     drawVideo();
     chrome.storage.onChanged.addListener((ch, area) => {
-      if (area !== 'local' || !ch.refs) return;
-      refs = ch.refs.newValue || [];
-      $('libState').textContent = refs.length || '';
+      if (area !== 'local' || (!ch.refs && !ch.chans)) return;
+      if (ch.refs) refs = ch.refs.newValue || [];
+      if (ch.chans) chans = ch.chans.newValue || [];
+      drawCount();
       drawVideo();
     });
     $('prev').src = `https://i.ytimg.com/vi/${v.id}/${v.isShort ? 'oar2' : 'mqdefault'}.jpg`;

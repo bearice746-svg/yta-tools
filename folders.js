@@ -1,5 +1,5 @@
-// YTA Tools: library folders. A folder is just a name on each saved video (refs[].folders), so a video can be in
-// several folders, and a folder is there as long as a video is in it. Used by the background, Studio, and content.js.
+// YTA Tools: library folders. A folder is just a name on each saved video or channel (refs[].folders, chans[].folders),
+// so each can be in several folders, and a folder is there as long as something is in it. Used by the background, Studio, and content.js.
 
 // Upper and lower case count as the same folder.
 function folderKey(name) { return name.toLowerCase(); }
@@ -7,7 +7,7 @@ function folderName(s) { return Array.from(String(s ?? '').replace(/\s+/g, ' ').
 function foldersOf(ref) { return Array.isArray(ref?.folders) ? ref.folders.filter(f => typeof f === 'string' && f) : []; }
 function inFolder(ref, name) { return foldersOf(ref).some(f => folderKey(f) === folderKey(name)); }
 
-// Every folder with its number of videos. refs are newest first, so recently used folders come first.
+// Every folder with the number of things in it. refs are newest first, so recently used folders come first.
 function folderList(refs) {
   const all = new Map();
   for (const r of refs) for (const f of foldersOf(r)) {

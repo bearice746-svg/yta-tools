@@ -14,7 +14,8 @@ body { width: 360px; margin: 0; padding: 12px 14px 8px; font: 14px/1.4 YTRoboto,
 i[data-icon] { display: contents; }
 .yta-i { flex: none; }
 header { display: flex; align-items: center; font-size: 16px; font-weight: 700; margin-bottom: 8px; }
-header button { display: flex; align-items: center; justify-content: center; width: 36px; padding: 0; margin-left: auto; background: none; }
+header button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 36px; padding: 0; background: none; }
+header [data-studio=explore] { width: auto; padding: 0 12px; margin: 0 4px 0 auto; background: var(--btn); }
 .logo { background: var(--hot); color: #fff; border-radius: 6px; padding: 2px 7px; margin-right: 6px; }
 button { border: 0; border-radius: 12px; min-height: 36px; padding: 0 12px; cursor: pointer; background: var(--btn); color: var(--ink); font: 500 14px/1.2 YTRoboto, Roboto, "Segoe UI", Arial, sans-serif; }
 button:hover { background: var(--btn2); }

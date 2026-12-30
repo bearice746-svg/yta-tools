@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const load = require('./load');
-const FILES = ['monitor.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js', 'background.js'];
+const FILES = ['views.js', 'monitor.js', 'db.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js', 'background.js'];
 const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', C = 'ccccccccccc';
 const DAY = '2026-12-01T10:00:00-08:00';
 
@@ -39,14 +39,14 @@ test('upload dates of older saves: filled in once, a removed video is not asked 
   const gone = '<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"ERROR","reason":"Video unavailable"}};</script>';
   const { h, refs, storage } = lib(url => url.includes(B) ? { body: gone } : youtube(url));
   await storage.local.set({ refs: [{ id: A, note: 'n' }, { id: B }, { id: C, published: 5 }] });
-  assert.equal((await h.refDates({ ids: [A, B, C] })).stopped, false);
+  assert.equal((await h.refCheck({ ids: [A, B, C] })).stopped, false);
   assert.deepEqual(refs(), [{ id: A, note: 'n', published: Date.parse(DAY) }, { id: B, published: null }, { id: C, published: 5 }]);
 });
 
 test('upload dates: stops when YouTube refuses, and leaves the rest for later', async () => {
   const { h, refs, storage, requests } = lib(() => ({ body: '<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"LOGIN_REQUIRED"}};</script>' }));
   await storage.local.set({ refs: [{ id: A }, { id: B }] });
-  assert.equal((await h.refDates({ ids: [A, B] })).stopped, true);
+  assert.equal((await h.refCheck({ ids: [A, B] })).stopped, true);
   assert.deepEqual(refs(), [{ id: A }, { id: B }]);
   assert.equal(requests.length, 1);
 });

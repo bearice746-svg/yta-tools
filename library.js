@@ -1,6 +1,10 @@
-// YTA Tools: saved ideas library (⭐ Save ref) and restoring a backup.
-// storage.local "refs": [{ id, isShort, title, channel, views, ratio, note, savedAt, published, folders }], newest first.
+// YTA Tools: library of saved videos and channels, and restoring a backup.
+// storage.local "refs": [{ id, isShort, title, channel, channelId, views, ratio, note, savedAt, published, folders, status }], newest first.
 // published = upload time; missing = not looked up yet (saved before 1.7.0), null = the video is gone.
+// status = '' (new idea), 'planned', or 'made'.
+// "chans": saved channels [{ id, title, handle, avatar, subs, note, savedAt, folders }], newest first.
+// "refNow": { video id: { v: views, t: when, ch: channel id } }, looked up again later to compare with the views when saved.
+// It stays in this browser: inside refs, every look-up would count as a change and could undo an edit made elsewhere.
 // Each thumbnail is kept as it looked when saved, under its own key "refimg:<id>".
 
 const VIDEO_ID = /^[\w-]{11}$/;
@@ -17,6 +21,16 @@ async function shrinkImage(blob) {
     return await c.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
   } catch { return blob; }
 }
+
+const REF_STATUS = ['', 'planned', 'made'];
+const libLoad = async () => {
+  const { refs = [], chans = [] } = await chrome.storage.local.get(['refs', 'chans']);
+  return { refs, chans, all: [...refs, ...chans] };
+};
+// Writes only the list that has one of these ids, so the other one doesn't count as changed.
+const libStore = ({ refs, chans }, ids) => chrome.storage.local.set({
+  ...(ids.some(id => VIDEO_ID.test(id)) ? { refs } : {}), ...(ids.some(id => CHANNEL_ID.test(id)) ? { chans } : {})
+});
 
 async function refImage(id, isShort) {
   for (const name of isShort ? ['oar2', 'mqdefault'] : ['mqdefault']) {
@@ -60,6 +74,7 @@ async function refFillIn(v) {
     if (!r) return;
     r.views ??= v.views;
     r.ratio ??= ratio;
+    if (v.channelId) r.channelId ??= v.channelId;
     if (r.published === undefined && v.published !== undefined) r.published = v.published;
     await chrome.storage.local.set({ refs });
   });
@@ -96,14 +111,27 @@ const LIB_HANDLERS = {
     const updated = await dataLock(async () => {
       const { refs = [] } = await chrome.storage.local.get('refs');
       const updated = update(refs);
-      if (!updated) refs.unshift({ id, isShort: !!isShort, title: d.title, channel: d.channel || '', views: d.views ?? null, ratio: d.ratio ?? null, note: note || '', savedAt: Date.now(), ...(d.published ? { published: d.published } : {}) });
+      if (!updated) refs.unshift({ id, isShort: !!isShort, title: d.title, channel: d.channel || '', views: d.views ?? null, ratio: d.ratio ?? null, note: note || '', savedAt: Date.now(),
+        ...(d.published ? { published: d.published } : {}), ...(CHANNEL_ID.test(d.channelId || '') ? { channelId: d.channelId } : {}) });
       await chrome.storage.local.set(!updated && img ? { refs, ['refimg:' + id]: img } : { refs });
       return updated;
     });
     if (!updated && (d.ratio == null || !d.published)) refFillIn({ ...d, id, isShort });
     return { ok: true, updated };
   },
-  // Studio's "Add by link": a video link or ID, and optionally a folder to put it in.
+  // Saves a channel. What Explore knows about it is enough; otherwise its page is read once.
+  async chanSave({ id, info }) {
+    if (!CHANNEL_ID.test(id || '')) throw new Error('not a YouTube channel');
+    const c = info || await dbGetChannel(id).catch(() => null) || await monChannelInfo(id);
+    return dataLock(async () => {
+      const { chans } = await libLoad();
+      if (chans.some(x => x.id === id)) return { ok: true, updated: true };
+      chans.unshift({ id, title: c.title || id, handle: c.handle || '', avatar: c.avatar || '', subs: c.subs ?? null, note: '', savedAt: Date.now() });
+      await chrome.storage.local.set({ chans });
+      return { ok: true, updated: false };
+    });
+  },
+  // Studio's "Add by link": a video or channel link or ID, and optionally a folder to put it in.
   async refLink({ link, folder }) {
     const text = String(link || '').trim();
     let v = VIDEO_ID.test(text) ? { id: text, isShort: false } : null;
@@ -111,58 +139,77 @@ const LIB_HANDLERS = {
       const u = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text);
       if (/(^|\.)(youtube\.com|youtu\.be)$/.test(u.hostname)) v = parseVideo(u.href);
     } catch {}
-    if (!v) throw new Error('not a YouTube video link');
-    const r = await LIB_HANDLERS.refAdd(v);
+    if (!v) v = await monResolve(text).catch(e => { throw new Error(/^(not a|channel)/.test(e.message) ? e.message : 'not a YouTube video or channel link'); });
+    const r = v.title ? await LIB_HANDLERS.chanSave({ id: v.id, info: v }) : await LIB_HANDLERS.refAdd(v);
     if (folderName(folder)) await LIB_HANDLERS.refFolders({ ids: [v.id], add: [folder] });
     return { ...r, id: v.id };
   },
-  // Looks up the upload date of videos saved before 1.7.0. Stops when YouTube can't be read; a later call tries again.
-  async refDates({ ids }) {
+  // Views of saved videos today, and the upload date of those saved before 1.7.0.
+  // Stops when YouTube can't be read; a later call tries again.
+  async refCheck({ ids }) {
     const found = {};
     let stopped = false;
     for (const id of ids.filter(id => VIDEO_ID.test(id)).slice(0, 5)) {
-      const { published } = await pageStats(id).catch(() => ({}));
-      if (published === undefined) { stopped = true; break; }
-      found[id] = published;
+      const s = await pageStats(id).catch(() => ({}));
+      if (s.published === undefined) { stopped = true; break; }
+      found[id] = s;
       await sleep(700);
     }
     if (Object.keys(found).length) await dataLock(async () => {
-      const { refs = [] } = await chrome.storage.local.get('refs');
-      for (const r of refs) if (r.published === undefined && Object.hasOwn(found, r.id)) r.published = found[r.id];
-      await chrome.storage.local.set({ refs });
+      const { refs = [], refNow = {} } = await chrome.storage.local.get(['refs', 'refNow']);
+      let dated = false;
+      for (const r of refs) if (Object.hasOwn(found, r.id)) {
+        const s = found[r.id];
+        refNow[r.id] = { v: s.views, t: Date.now(), ch: s.channelId };
+        if (r.published === undefined) { r.published = s.published; dated = true; }
+      }
+      await chrome.storage.local.set(dated ? { refs, refNow } : { refNow });
     });
     return { ok: true, stopped };
   },
+  // From here on, ids can be saved videos and saved channels.
   refNote: ({ id, note }) => dataLock(async () => {
-    const { refs = [] } = await chrome.storage.local.get('refs');
-    const r = refs.find(x => x.id === id);
-    if (!r) throw new Error('this video is no longer in the library');
+    const lib = await libLoad(), r = lib.all.find(x => x.id === id);
+    if (!r) throw new Error('this is no longer in the library');
     r.note = String(note || '');
+    await libStore(lib, [id]);
+    return { ok: true };
+  }),
+  refStatus: ({ ids, status }) => dataLock(async () => {
+    if (!REF_STATUS.includes(status)) throw new Error('unknown status');
+    const { refs } = await libLoad();
+    for (const r of refs) if (ids.includes(r.id)) r.status = status;
     await chrome.storage.local.set({ refs });
     return { ok: true };
   }),
   refRemove: ({ ids }) => dataLock(async () => {
-    const { refs = [] } = await chrome.storage.local.get('refs');
-    await chrome.storage.local.set({ refs: refs.filter(r => !ids.includes(r.id)) });
+    const { refs, chans } = await libLoad(), { refNow = {} } = await chrome.storage.local.get('refNow');
+    const keep = x => !ids.includes(x.id);
+    await libStore({ refs: refs.filter(keep), chans: chans.filter(keep) }, ids);
+    if (ids.some(id => Object.hasOwn(refNow, id))) {
+      for (const id of ids) delete refNow[id];
+      await chrome.storage.local.set({ refNow });
+    }
     await chrome.storage.local.remove(ids.map(id => 'refimg:' + id));
     return { ok: true };
   }),
-  // Puts videos in folders and takes them out of others.
+  // Puts videos and channels in folders and takes them out of others.
   refFolders: ({ ids, add = [], remove = [] }) => dataLock(async () => {
-    const { refs = [] } = await chrome.storage.local.get('refs');
-    const names = add.map(folderName).filter(Boolean), known = folderList(refs);
-    const hit = refs.filter(r => ids.includes(r.id));
-    if (!hit.length) throw new Error('this video is no longer in the library');
+    const lib = await libLoad();
+    const names = add.map(folderName).filter(Boolean), known = folderList(lib.all);
+    const hit = lib.all.filter(r => ids.includes(r.id));
+    if (!hit.length) throw new Error('this is no longer in the library');
     for (const r of hit) r.folders = folderChange(r, names, remove, known);
-    await chrome.storage.local.set({ refs });
+    await libStore(lib, ids);
     return { ok: true, count: hit.length };
   }),
-  // to = '' removes the folder; its videos stay in the library. Renaming to an existing folder joins the two.
+  // to = '' removes the folder; what is in it stays in the library. Renaming to an existing folder joins the two.
   folderRename: ({ from, to }) => dataLock(async () => {
-    const { refs = [] } = await chrome.storage.local.get('refs');
-    const name = folderName(to), known = folderList(refs).filter(k => folderKey(k.name) !== folderKey(from));
-    for (const r of refs) if (inFolder(r, from)) r.folders = folderChange(r, name ? [name] : [], [from], known);
-    await chrome.storage.local.set({ refs });
+    const lib = await libLoad();
+    const name = folderName(to), known = folderList(lib.all).filter(k => folderKey(k.name) !== folderKey(from));
+    const hit = lib.all.filter(r => inFolder(r, from));
+    for (const r of hit) r.folders = folderChange(r, name ? [name] : [], [from], known);
+    await libStore(lib, hit.map(r => r.id));
     return { ok: true };
   }),
 
@@ -177,7 +224,7 @@ const LIB_HANDLERS = {
     const settings = {};
     for (const [k, def] of Object.entries({ ...DEFAULTS, ...MON_DEFAULTS })) {
       const v = data.settings?.[k];
-      if (typeof v !== typeof def || (typeof v === 'number' && !(v > 0)) || v === '') continue;
+      if (typeof v !== typeof def || (typeof v === 'number' && !(v > 0 || v === def)) || v === '') continue;
       settings[k] = typeof v === 'string' ? v.slice(0, 200) : v;
     }
     const channels = list(data.watch).filter(c => CHANNEL_ID.test(c.id)).map(c => ({
@@ -191,7 +238,12 @@ const LIB_HANDLERS = {
     const newRefs = list(data.refs).filter(r => VIDEO_ID.test(r.id)).map(r => ({
       id: r.id, isShort: !!r.isShort, title: str(r.title) || r.id, channel: str(r.channel), views: num(r.views), ratio: num(r.ratio),
       note: str(r.note, 5000), savedAt: num(r.savedAt) || Date.now(), ...(num(r.published) ? { published: r.published } : {}),
+      ...(CHANNEL_ID.test(r.channelId) ? { channelId: r.channelId } : {}), ...(REF_STATUS.includes(r.status) && r.status ? { status: r.status } : {}),
       folders: folderChange(null, foldersOf(r).map(folderName).filter(Boolean), [], [])
+    }));
+    const newChans = list(data.chans).filter(c => CHANNEL_ID.test(c.id)).map(c => ({
+      id: c.id, title: str(c.title) || c.id, handle: /^@[^\s/?#]+$/.test(c.handle) ? str(c.handle, 100) : '', avatar: /^https:\/\//.test(c.avatar) ? str(c.avatar, 500) : '',
+      subs: num(c.subs), note: str(c.note, 5000), savedAt: num(c.savedAt) || Date.now(), folders: folderChange(null, foldersOf(c).map(folderName).filter(Boolean), [], [])
     }));
     const m = data.mock || {};
     const variants = list(m.variants).slice(0, 5).map(v => ({
@@ -204,15 +256,16 @@ const LIB_HANDLERS = {
       return out;
     };
     const res = await dataLock(async () => {
-      const { watch = [], hits = [], refs = [], mock } = await chrome.storage.local.get(['watch', 'hits', 'refs', 'mock']);
+      const { watch = [], hits = [], refs = [], chans = [], mock } = await chrome.storage.local.get(['watch', 'hits', 'refs', 'chans', 'mock']);
       const w = merge(watch, channels);
       const h = merge(hits, newHits.filter(x => w.some(c => c.id === x.ch))).sort((a, b) => b.foundAt - a.foundAt).slice(0, 300);
       const r = merge(refs, newRefs).sort((a, b) => b.savedAt - a.savedAt);
-      const set = { watch: w, hits: h, refs: r };
+      const c = merge(chans, newChans).sort((a, b) => b.savedAt - a.savedAt);
+      const set = { watch: w, hits: h, refs: r, chans: c };
       const feed = variants.some(v => v.img) && !(mock?.variants || []).some(v => v.img);
       if (feed) set.mock = { enabled: !!m.enabled, mark: !!m.mark, slots: str(m.slots, 50), channel: str(m.channel, 100), avatar: img(m.avatar), views: str(m.views, 50), variants };
       await chrome.storage.local.set(set);
-      return { ok: true, channels: w.length - watch.length, refs: r.length - refs.length, feed };
+      return { ok: true, channels: w.length - watch.length, refs: r.length - refs.length, chans: c.length - chans.length, feed };
     });
     await chrome.storage.sync.set(settings);
     await monSchedule();

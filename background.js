@@ -8,6 +8,8 @@ const DEFAULTS = {
   toolbar: true,          // toolbar on video/Shorts pages
   outlier: true,          // "x median" badge on a channel's Videos/Shorts tabs
   feedOutlier: true,      // the same badge on home, search, and suggested videos
+  dim: 0,                 // fade videos below this outlier score on home, search, and suggested videos; 0 = off
+  collect: true,          // keep the videos and channels YouTube shows, for Explore
   theme: 'auto'           // Studio and popup: auto, light, or dark
 };
 
@@ -197,7 +199,7 @@ const publishedOf = pr => {
 };
 
 // ---------- messages from content script / popup ----------
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const run = {
     thumb: saveThumb,
     frame: saveFrame,
@@ -217,7 +219,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     ...SYNC_HANDLERS
   }[msg?.type];
   if (!run) return false;
-  run(msg).then(reply, e => reply({ ok: false, error: String(e?.message || e) }));
+  run(msg, sender).then(reply, e => reply({ ok: false, error: String(e?.message || e) }));
   return true;
 });
 
@@ -262,5 +264,5 @@ chrome.commands.onCommand.addListener(async cmd => {
   }
 });
 
-// Channel monitor, library, channel medians, sync (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
-if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js');
+// Channel monitor, collection, library, channel medians, sync (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
+if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('views.js', 'monitor.js', 'db.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js');

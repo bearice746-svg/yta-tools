@@ -16,21 +16,52 @@
 
   <div id="app">
   <aside>
-    <div class="brand"><span class="logo">YTA</span>Studio</div>
+    <div class="brand"><span class="logo">YTA</span><span class="name">Studio</span><button id="navMini" aria-label="Show or hide the menu text" title="Show or hide the menu text"><i data-icon="menu"></i></button></div>
     <nav id="nav">
-      <button data-tab="library"><i data-icon="library"></i><span>Library</span></button>
-      <button data-tab="monitor"><i data-icon="monitor"></i><span>Channel monitor</span><small id="unseen" class="new" hidden></small></button>
-      <button data-tab="feed"><i data-icon="feed"></i><span>Feed test</span></button>
-      <button data-tab="title"><i data-icon="title"></i><span>Title check</span></button>
-      <h2>Folders</h2>
+      <h2>Research</h2>
+      <button data-tab="explore" title="Explore"><i data-icon="explore"></i><span>Explore</span></button>
+      <h2>Library</h2>
+      <button data-tab="library" title="All saved"><i data-icon="library"></i><span>All saved</span><small id="libAll"></small></button>
       <div id="libFolders"></div>
-      <button id="newFolder"><i data-icon="plus"></i><span>New folder</span></button>
+      <button id="newFolder" title="New folder"><i data-icon="plus"></i><span>New folder</span></button>
+      <h2>Track</h2>
+      <button data-tab="monitor" title="Channel monitor"><i data-icon="monitor"></i><span>Channel monitor</span><small id="unseen" class="new" hidden></small></button>
+      <h2>Create</h2>
+      <button data-tab="feed" title="Feed test"><i data-icon="feed"></i><span>Feed test</span></button>
+      <button data-tab="title" title="Title check"><i data-icon="title"></i><span>Title check</span></button>
       <div class="foot">
-        <button data-tab="backup"><i data-icon="sync"></i><span id="syncMini">Sync &amp; backup</span></button>
-        <button data-tab="settings"><i data-icon="settings"></i><span>Settings</span></button>
+        <button data-tab="backup" title="Sync &amp; backup"><i data-icon="sync"></i><span id="syncMini">Sync &amp; backup</span></button>
+        <button data-tab="settings" title="Settings"><i data-icon="settings"></i><span>Settings</span></button>
       </div>
     </nav>
   </aside>
+
+  <!-- ================= EXPLORE ================= -->
+  <main id="tab-explore" class="tab" hidden>
+    <h1>Explore</h1>
+    <label class="find big"><i data-icon="search"></i><input id="exSearch" placeholder="Search the videos and channels you've come across" aria-label="Search the collection"></label>
+    <div class="tabs" id="exKinds">
+      <button data-kind="videos"><i data-icon="video"></i>Videos</button><button data-kind="channels"><i data-icon="person"></i>Channels</button>
+      <span id="exCount"></span>
+    </div>
+    <div class="bar" id="exBar">
+      <span class="chips" id="exSets"><button data-set="">All</button><button data-set="small" title="3x or more, from a channel under 50K subscribers">Small channel, big hit</button><button data-set="fresh" title="2x or more, uploaded in the last 30 days, 1K views a day or more">Fresh and moving</button></span>
+      <select id="exScore" aria-label="Score"><option value="">Score</option><option value="1.5">1.5x or more</option><option value="2">2x or more</option><option value="3">3x or more</option><option value="5">5x or more</option><option value="10">10x or more</option></select>
+      <select id="exRate" aria-label="Views per day"><option value="">Views/day</option><option value="1000">1K/day or more</option><option value="5000">5K/day or more</option><option value="20000">20K/day or more</option></select>
+      <select id="exSubs" aria-label="Subscribers"><option value="">Subscribers</option><option value="10000">Under 10K subs</option><option value="50000">Under 50K subs</option><option value="100000">Under 100K subs</option><option value="1000000">Under 1M subs</option></select>
+      <select id="exAge" aria-label="Uploaded"><option value="">Uploaded</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 3 months</option><option value="365">Last year</option></select>
+      <select id="exType" aria-label="Type"><option value="">Type</option><option value="video">Videos</option><option value="short">Shorts</option></select>
+      <span class="grow"></span>
+      <span class="pair"><select id="exSort" aria-label="Sort"><option value="ratio">Highest score</option><option value="rate">Most views per day</option><option value="views">Most views</option><option value="published">Newest upload</option><option value="subs">Smallest channel</option><option value="at">Last seen</option></select><button id="exView" class="icon"></button></span>
+    </div>
+    <div id="exStatus" class="status"></div>
+    <div id="exList"></div>
+    <p><button id="exMore" hidden></button></p>
+    <p class="hint">Collected while you browse YouTube, and kept in this browser only. Views are from the last time YouTube showed the video. <a href="#settings">Turn it off or empty it in Settings.</a></p>
+  </main>
+
+  <!-- ================= ONE CHANNEL ================= -->
+  <main id="tab-channel" class="tab" hidden></main>
 
   <!-- ================= LIBRARY ================= -->
   <main id="tab-library" class="tab" hidden>
@@ -49,14 +80,15 @@
       <button id="libAdd" class="pri">Add by link</button>
     </div>
     <div class="tabs" id="libKinds">
-      <button data-kind="">All</button><button data-kind="video">Videos</button><button data-kind="short">Shorts</button>
+      <button data-kind="">All</button><button data-kind="video">Videos</button><button data-kind="short">Shorts</button><button data-kind="channel">Channels</button>
       <span id="libCount"></span>
     </div>
     <div class="bar">
       <label class="find"><i data-icon="search"></i><input id="libSearch" placeholder="Search title, channel, note, or folder" aria-label="Search the library"></label>
-      <span class="chips" id="libMin"><button data-min="0">Any score</button><button data-min="2">2x+</button><button data-min="3">3x+</button><button data-min="5">5x+</button><button data-min="10">10x+</button></span>
+      <select id="libState" aria-label="Status"><option value="">Status</option><option value="new">New idea</option><option value="planned">Planned</option><option value="made">Made</option></select>
+      <select id="libMin" aria-label="Score"><option value="">Score</option><option value="2">2x or more</option><option value="3">3x or more</option><option value="5">5x or more</option><option value="10">10x or more</option></select>
       <select id="libChannel" aria-label="Channel"></select>
-      <select id="libSort" aria-label="Sort"><option value="savedAt">Newest saved</option><option value="ratio">Highest outlier</option><option value="perDay">Most views per day</option><option value="views">Most views</option><option value="published">Newest upload</option></select>
+      <select id="libSort" aria-label="Sort"><option value="savedAt">Newest saved</option><option value="ratio">Highest outlier</option><option value="perDay">Most views per day</option><option value="views">Most views</option><option value="published">Newest upload</option><option value="gain">Grown the most since saved</option></select>
     </div>
     <section class="card actions selbar" id="libBar" hidden>
       <b id="selCount"></b>
@@ -73,30 +105,29 @@
     <div id="libStatus" class="status"></div>
     <div id="library" class="grid"></div>
     <p><button id="libMore" hidden>Show more</button></p>
+    <div id="libChans"></div>
   </main>
 
   <!-- ================= CHANNEL MONITOR ================= -->
   <main id="tab-monitor" class="tab" hidden>
-    <h1>Channel monitor</h1>
-    <p class="lead">Checks the latest uploads of your reference channels through YouTube RSS (no API key). New videos whose views reach the threshold × the median of similar uploads (Shorts vs Shorts, videos vs videos) appear here and as notifications.</p>
+    <div class="head">
+      <h1>Channel monitor</h1>
+      <span id="lastCheck" class="hint"></span>
+      <button id="runBtn">Check now</button>
+    </div>
+    <p class="lead">Checks the latest uploads of these channels through YouTube RSS. A new video that reaches the threshold × the median of similar uploads (Shorts vs Shorts, videos vs videos) appears here and as a notification.</p>
 
-    <section class="card">
-      <h3>Add channels</h3>
-      <div class="row">
-        <textarea id="addInputs" rows="2" placeholder="@handle, channel link, or video link. One per line."></textarea>
-        <button id="addBtn" class="pri">Add</button>
-      </div>
-      <div id="addStatus" class="status"></div>
+    <section class="card actions">
+      <textarea id="addInputs" rows="1" placeholder="Add channels: @handle, channel link, or video link. One per line." aria-label="Channels to add"></textarea>
+      <button id="addBtn" class="pri">Add</button>
     </section>
+    <div id="addStatus" class="status"></div>
 
     <section class="card actions">
       <label>Threshold <input id="monThreshold" type="number" min="1" step="0.5" class="num"> × median</label>
       <label>Video age ≤ <input id="monHours" type="number" min="6" step="6" class="num"> hours</label>
       <label>Check every <input id="monInterval" type="number" min="15" step="15" class="num"> minutes</label>
       <label class="switch"><input type="checkbox" id="monNotify"> Notifications</label>
-      <span class="grow"></span>
-      <span id="lastCheck" class="hint"></span>
-      <button id="runBtn">Check now</button>
     </section>
 
     <h2>Outliers <button id="seenAll" class="ghost small">Mark all as seen</button></h2>
@@ -173,7 +204,7 @@
 
     <section class="card">
       <h3>Save a backup</h3>
-      <p class="hint">Contains your library (with notes and thumbnails), monitored channels, outliers, feed test variants, titles, and settings. Saved to your Downloads folder.</p>
+      <p class="hint">Contains your library (videos and channels, with notes and thumbnails), monitored channels, outliers, feed test variants, titles, and settings. Saved to your Downloads folder.</p>
       <button id="backupBtn">Save backup</button>
     </section>
 
@@ -200,6 +231,14 @@
       <label class="switch"><input type="checkbox" data-opt="hoverButton"> Download and save buttons on every thumbnail</label>
       <label class="switch"><input type="checkbox" data-opt="outlier"> Outlier badges on channel Videos/Shorts/Live tabs</label>
       <label class="switch"><input type="checkbox" data-opt="feedOutlier"> Outlier badges on home, search, and suggested videos</label>
+      <label>Fade videos there with a score <select id="optDim"><option value="0">Off</option><option value="1.5">below 1.5x</option><option value="2">below 2x</option><option value="3">below 3x</option></select></label>
+      <p class="hint">Needs the badges above. A faded video comes back when you point at it, and videos without a score never fade.</p>
+    </section>
+    <section class="card opts">
+      <h3>Explore</h3>
+      <label class="switch"><input type="checkbox" data-opt="collect"> Collect the videos and channels YouTube shows me</label>
+      <p class="hint">Only in this browser: not synced, not in backups, and never from private windows. <span id="exSize"></span></p>
+      <button id="exClear">Empty the collection</button>
     </section>
     <section class="card opts">
       <h3>Downloads</h3>
@@ -215,14 +254,14 @@
     <div id="optStatus" class="status"></div>
   </main>
 
-  <!-- One saved video -->
-  <section id="det" hidden aria-label="Saved video"></section>
+  <!-- One video -->
+  <section id="det" hidden aria-label="Video details"></section>
   </div>
 
   <dialog id="linkDlg">
     <form method="dialog">
       <h2>Add by link</h2>
-      <textarea id="linkText" rows="4" placeholder="Video or Shorts links, one per line" aria-label="Video links"></textarea>
+      <textarea id="linkText" rows="4" placeholder="Video, Shorts, or channel links, one per line" aria-label="Links"></textarea>
       <label>Folder (optional) <input id="linkFolder" list="folderNames" maxlength="40"></label>
       <div id="linkStatus" class="status"></div>
       <div class="actions"><span class="grow"></span><button id="linkClose" type="button">Close</button><button id="linkGo" type="button" class="pri">Add to library</button></div>
@@ -233,6 +272,8 @@
   <script src="folders.js"></script>
   <script src="views.js"></script>
   <script src="icons.js"></script>
+  <script src="db.js"></script>
   <script src="studio.js"></script>
+  <script src="explore.js"></script>
 </body>
 </html>

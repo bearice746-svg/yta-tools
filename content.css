@@ -33,6 +33,10 @@ ytd-rich-item-renderer .ytLockupViewModelContentImage > .yta-badge { bottom: 18p
 .yta-badge.good { background: #b35300; }
 .yta-badge.low { background: rgba(0, 0, 0, .55); color: #ccc; }
 
+/* below the chosen score: the card fades until you point at it */
+:is(ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, #secondary yt-lockup-view-model):has(.yta-dim) { opacity: .3; transition: opacity .15s; }
+:is(ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, #secondary yt-lockup-view-model):has(.yta-dim):is(:hover, :focus-within) { opacity: 1; }
+
 /* research panel: docked at the top of the right sidebar on video pages, a floating row of buttons on Shorts */
 #yta-bar {
   --card: #272727; --up: #3a3a3a; --up2: #4a4a4a; --ink: #f1f1f1; --sub: #aaa;
@@ -46,7 +50,20 @@ ytd-rich-item-renderer .ytLockupViewModelContentImage > .yta-badge { bottom: 18p
 #yta-bar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 #yta-bar .yta-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 #yta-bar .yta-logo { background: #d4002a; color: #fff; border-radius: 7px; padding: 5px 8px; font-weight: 800; user-select: none; }
-#yta-bar .yta-ch { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#yta-bar [hidden] { display: none !important; }
+#yta-bar .yta-ch { flex: 1; min-width: 0; }
+#yta-bar .yta-ch * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#yta-bar .yta-ch b { font-weight: 500; font-size: 14px; }
+#yta-bar .yta-ch span { color: var(--sub); font-size: 12px; }
+#yta-bar .yta-chan { background: var(--up); border-radius: 8px; padding: 8px 11px; white-space: nowrap; }
+#yta-bar .yta-chan:hover { background: var(--up2); }
+#yta-bar .yta-chan.on { color: var(--sub); }
+#yta-bar .yta-chan.busy { opacity: .5; }
+#yta-bar .yta-dimrow { display: flex; align-items: center; gap: 4px; color: var(--sub); }
+#yta-bar .yta-dimrow button { padding: 6px 9px; border-radius: 8px; }
+#yta-bar .yta-dimrow button:first-of-type { margin-left: auto; }
+#yta-bar .yta-dimrow button:hover { background: var(--up); }
+#yta-bar .yta-dimrow button.on { background: var(--ink); color: var(--card); }
 #yta-bar .yta-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #yta-bar .yta-tiles div { background: var(--up); border-radius: 12px; padding: 9px 12px; }
 #yta-bar .yta-tiles b { display: block; font-size: 20px; line-height: 1.25; font-weight: 700; }
@@ -62,7 +79,7 @@ ytd-rich-item-renderer .ytLockupViewModelContentImage > .yta-badge { bottom: 18p
 #yta-bar .saved .yta-i { fill: currentColor; }
 #yta-bar .yta-acts button.busy { opacity: .5; }
 #yta-bar .yta-acts button.done { background: #188038; color: #fff; }
-#yta-bar:not(.docked) .yta-tiles, #yta-bar:not(.docked) .yta-ch, #yta-bar.min .yta-tiles, #yta-bar.min .yta-acts { display: none; }
+#yta-bar:not(.docked) :is(.yta-tiles, .yta-ch, .yta-chan, .yta-dimrow), #yta-bar.min :is(.yta-tiles, .yta-acts, .yta-dimrow) { display: none; }
 #yta-bar.docked { position: static; display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; margin: 0 0 14px; padding: 12px; box-shadow: none; --card: #f2f2f2; --up: #fff; --up2: #e2e2e2; --ink: #0f0f0f; --sub: #606060; }
 html[dark] #yta-bar.docked, ytd-app[dark] #yta-bar.docked { --card: #212121; --up: #303030; --up2: #414141; --ink: #f1f1f1; --sub: #aaa; }
 
