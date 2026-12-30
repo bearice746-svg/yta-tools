@@ -78,11 +78,12 @@ const clock = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 6
 const picture = (v, img) => `<span class="hthumb ${v.isShort ? 'short' : ''}" style="background-image:url('${thumbUrl(v, img)}')">${v.isShort ? '<em>Shorts</em>' : v.seconds ? `<em>${clock(v.seconds)}</em>` : ''}</span>`;
 // A video in Library, Niche finder, Seen on YouTube, and on a channel page. The link is real, so a middle click or Ctrl+click opens the video in a new tab.
 // lines = the lines under the title; save = with a button to save it, or a mark when it is saved.
-function videoCard(v, { img, extra = '', lines, save }) {
+function videoCard(v, { img, extra = '', lines, save, remove }) {
   const saved = save && isSaved(v.id);
   return `<div class="vid ${saved ? 'saved' : ''}" data-id="${v.id}"><a class="vlink" href="${videoUrl(v)}" target="_blank" title="${esc(`${v.title}\n${v.channel}`)}">${picture(v, img)}
       <span class="vmeta"><span class="pills">${pills(v.ratio, v.rate, true)}${extra}</span><span class="vtitle">${esc(v.title)}</span>${lines.filter(Boolean).map(l => `<span class="vsub">${l}</span>`).join('')}</span></a>
-      ${save && !saved ? `<button class="quick" data-save="${v.id}" title="Save to library" aria-label="Save ${esc(v.title)}">${ytaIcon('library')}</button>` : ''}</div>`;
+      ${save && !saved ? `<button class="quick" data-save="${v.id}" title="Save to library" aria-label="Save ${esc(v.title)}">${ytaIcon('library')}</button>` : ''}
+      ${remove ? `<button class="quick del" data-unsave="${v.id}" title="Remove from library" aria-label="Remove ${esc(v.title)} from the library">${ytaIcon('trash')}</button>` : ''}</div>`;
 }
 
 // ================= FEED TEST =================
@@ -495,7 +496,7 @@ async function renderLibrary() {
   $('libCount').textContent = n ? (shownN === n ? `${n} saved` : `${shownN} of ${n} saved`) : '';
   $('library').innerHTML = shown.map(r => {
     const g = gain(r), subs = exChannels.get(chanId(r))?.subs;
-    return videoCard({ ...r, rate: rate(r) }, { img: imgs['refimg:' + r.id],
+    return videoCard({ ...r, rate: rate(r) }, { img: imgs['refimg:' + r.id], remove: true,
       extra: g >= 5 ? `<span class="pill up" title="Views since you saved it">+${fmt(g)}%</span>` : '',
       lines: [esc(r.channel) + (subs != null ? ` · ${short(subs)} subs` : ''), (r.views != null ? short(r.views) + ' views · ' : '') + `saved ${ago(r.savedAt)}`,
         r.status && `<span class="st ${r.status}">${STATUS[r.status]}</span>`] });
@@ -550,6 +551,49 @@ $('newFolder').onclick = async () => {
   libSay(`Click the videos for "${name}", then "Add to folder".`);
 };
 
+// ---------- remove, with undo ----------
+const UNDO_TIME = 10000;
+let undo = null, undoTimer; // undo = { removed (from refRemove), imgs: { storage key: thumbnail } }
+async function removeVideos(ids) {
+  await flushNote(); // a note that is still being typed comes back too
+  const imgs = await chrome.storage.local.get(ids.map(id => 'refimg:' + id));
+  const r = await send({ type: 'refRemove', ids });
+  if (!r?.ok) return libSay('Not removed: ' + (r?.error || 'reload the extension'), true);
+  libSay('');
+  if (!r.removed?.refs.length) return;
+  // Removed one more while Undo is still there: it brings back all of them.
+  undo = {
+    removed: { refs: [...(undo?.removed.refs || []), ...r.removed.refs], chans: [], refNow: { ...undo?.removed.refNow, ...r.removed.refNow } },
+    imgs: { ...undo?.imgs, ...imgs }
+  };
+  showUndo();
+}
+function showUndo(error) {
+  const list = undo.removed.refs;
+  $('undo').innerHTML = `<div><span>${esc(error || (list.length === 1 ? `Removed "${list[0].title}"` : `${videos(list.length)} removed`))}</span><button>Undo</button></div>`;
+  waitUndo();
+}
+function waitUndo() { clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, UNDO_TIME); }
+function hideUndo() { clearTimeout(undoTimer); undo = null; $('undo').replaceChildren(); }
+// It stays while the pointer or the keyboard is on it.
+for (const e of ['pointerenter', 'focusin']) $('undo').addEventListener(e, () => clearTimeout(undoTimer));
+for (const e of ['pointerleave', 'focusout']) $('undo').addEventListener(e, () => { if (undo) waitUndo(); });
+$('undo').addEventListener('click', async e => {
+  if (!e.target.closest('button') || !undo) return;
+  const was = undo;
+  hideUndo();
+  let error = '';
+  try {
+    await chrome.storage.local.set(was.imgs); // first, so the cards are drawn with their thumbnails
+    const r = await send({ type: 'refPutBack', removed: was.removed });
+    if (!r?.ok) error = r?.error || 'reload the extension';
+  } catch (err) { error = err.message; }
+  if (!error) return libSay(`${videos(was.removed.refs.length)} put back.`);
+  if (undo) return libSay('Not put back: ' + error, true); // something else was removed meanwhile
+  undo = was;
+  showUndo('Not put back: ' + error);
+});
+
 // ---------- several at once ----------
 function setSelecting(on) {
   selecting = on;
@@ -575,9 +619,8 @@ $('selFolder').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && sel
 $('selOut').onclick = () => setFolders([...selected], [], [libFolder], `${videos(selected.size)} taken out of "${libFolder}".`);
 $('selRemove').onclick = async () => {
   const ids = [...selected];
-  if (!confirm(`Remove ${videos(ids.length)} from the library, with their notes?`)) return;
-  const r = await send({ type: 'refRemove', ids });
-  libSay(r?.ok ? `${videos(ids.length)} removed.` : 'Not removed: ' + (r?.error || 'reload the extension'), !r?.ok);
+  if (ids.length > 1 && !confirm(`Remove ${videos(ids.length)} from the library, with their notes?`)) return;
+  await removeVideos(ids);
 };
 $('selThumbs').onclick = async () => {
   const items = libPicked().map(({ id, isShort, title, views, ratio }) => ({ id, isShort, title, views, ratio }));
@@ -594,6 +637,13 @@ document.addEventListener('click', async e => {
     const r = await saveUnsaved(save.dataset.save);
     save.disabled = false;
     if (!r?.ok) alert('Not saved: ' + (r?.error || 'reload the extension'));
+    return;
+  }
+  const del = e.target.closest('[data-unsave]');
+  if (del) {
+    del.disabled = true;
+    await removeVideos([del.dataset.unsave]);
+    del.disabled = false;
     return;
   }
   const link = e.target.closest('.vlink'), id = link?.closest('[data-id]').dataset.id, picking = selecting && tab === 'library';
@@ -718,10 +768,7 @@ $('det').addEventListener('click', async e => {
     await navigator.clipboard.writeText(note === undefined ? videoUrl(r) : `ref: ${videoUrl(r)} ${note}`.trim());
     return libSay(note === undefined ? 'Link copied.' : 'Link + note copied.');
   }
-  if (act === 'remove') {
-    if (confirm(`Remove "${r.title}" from the library?`)) await send({ type: 'refRemove', ids: [r.id] });
-    return;
-  }
+  if (act === 'remove') return removeVideos([r.id]);
   if (act === 'title') {
     const lines = $('titles').value.split('\n').filter(t => t.trim() && t.trim() !== r.title);
     $('titles').value = [r.title, ...lines].join('\n');

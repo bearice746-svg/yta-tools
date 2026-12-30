@@ -164,6 +164,8 @@ dialog label { display: flex; flex-direction: column; align-items: stretch; gap:
 .quick { position: absolute; right: 6px; top: 6px; width: 36px; padding: 0; display: grid; place-items: center; background: #000c; color: #fff; opacity: 0; }
 .vid:hover .quick, .quick:focus-visible { opacity: 1; }
 .quick:hover { background: var(--hot); color: var(--on); }
+.quick.del:hover { background: #b3261e; color: #fff; }
+.selecting .quick { display: none; }
 @media (hover: none) { .quick { opacity: 1; } }
 .vid.cur { outline: 2px solid var(--mark); outline-offset: 7px; }
 .hthumb { display: block; aspect-ratio: 16/9; border-radius: var(--r-pic); background: #000 center/cover no-repeat; position: relative; }
@@ -181,6 +183,13 @@ dialog label { display: flex; flex-direction: column; align-items: stretch; gap:
 .hit .vsub a { text-decoration: none; }
 .hit .vsub a:hover { text-decoration: underline; }
 .hit.new .hthumb { outline: 3px solid var(--hot); outline-offset: -3px; }
+
+/* undo, after removing */
+#undo { position: fixed; left: 0; right: 0; bottom: 20px; z-index: 30; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+#undo div { display: flex; align-items: center; gap: 14px; max-width: min(520px, 100%); padding: 8px 8px 8px 16px; border-radius: 12px; background: #24272a; color: #f3f5f5; border: 1px solid #44494d; box-shadow: 0 8px 26px #0006; pointer-events: auto; }
+#undo span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#undo button { flex: none; background: var(--hot); color: var(--on); }
+#undo button:hover { background: var(--hot2); }
 
 /* selecting */
 .card.selbar { position: sticky; top: 8px; z-index: 5; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); box-shadow: 0 8px 26px #0003; }

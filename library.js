@@ -180,15 +180,27 @@ const LIB_HANDLERS = {
     await chrome.storage.local.set({ refs });
     return { ok: true };
   }),
+  // removed = what refPutBack needs to undo this. The thumbnails are not in it: Studio keeps those itself.
   refRemove: ({ ids }) => dataLock(async () => {
     const { refs, chans } = await libLoad(), { refNow = {} } = await chrome.storage.local.get('refNow');
-    const keep = x => !ids.includes(x.id);
+    const keep = x => !ids.includes(x.id), gone = x => !keep(x);
+    const removed = { refs: refs.filter(gone), chans: chans.filter(gone), refNow: Object.fromEntries(Object.entries(refNow).filter(([id]) => ids.includes(id))) };
     await libStore({ refs: refs.filter(keep), chans: chans.filter(keep) }, ids);
     if (ids.some(id => Object.hasOwn(refNow, id))) {
       for (const id of ids) delete refNow[id];
       await chrome.storage.local.set({ refNow });
     }
     await chrome.storage.local.remove(ids.map(id => 'refimg:' + id));
+    return { ok: true, removed };
+  }),
+  // Undoes refRemove. What was saved again in the meantime stays as it is now.
+  refPutBack: ({ removed }) => dataLock(async () => {
+    const { refs, chans } = await libLoad(), { refNow = {} } = await chrome.storage.local.get('refNow');
+    const join = (cur, add) => [...cur, ...add.filter(x => !cur.some(y => y.id === x.id))].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+    await chrome.storage.local.set({
+      ...(removed.refs.length ? { refs: join(refs, removed.refs), refNow: { ...removed.refNow, ...refNow } } : {}),
+      ...(removed.chans.length ? { chans: join(chans, removed.chans) } : {})
+    });
     return { ok: true };
   }),
   // Puts videos and channels in folders and takes them out of others.

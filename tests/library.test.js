@@ -56,3 +56,25 @@ test('restore keeps upload dates, and an old backup leaves them to be looked up'
   await h.restore({ data: { refs: [{ id: A, title: 'A', savedAt: 2, published: 5 }, { id: B, title: 'B', savedAt: 1 }], settings: { theme: 'light' } } });
   assert.deepEqual(refs().map(r => ['published' in r, r.published]), [[true, 5], [false, undefined]]);
 });
+
+test('undo a removal: everything comes back in its old place, and only what was removed is touched', async () => {
+  const { h, storage } = lib();
+  const before = {
+    refs: [{ id: A, savedAt: 3 }, { id: B, savedAt: 2, note: 'n', folders: ['Ide'], status: 'made', ratio: 4 }, { id: C, savedAt: 1 }],
+    refNow: { [A]: { v: 1, t: 1 }, [B]: { v: 9, t: 2 } }
+  };
+  await storage.local.set({ ...before, ['refimg:' + B]: 'x' });
+  const { removed } = await h.refRemove({ ids: [B] });
+  assert.deepEqual(storage.local.data, { refs: [before.refs[0], before.refs[2]], refNow: { [A]: { v: 1, t: 1 } } });
+  await h.refPutBack({ removed });
+  assert.deepEqual(storage.local.data, before);
+});
+
+test('undo a removal: a video saved again in the meantime stays as it is now', async () => {
+  const { h, refs, storage } = lib();
+  await storage.local.set({ refs: [{ id: A, savedAt: 1, note: 'old' }, { id: B, savedAt: 0 }] });
+  const { removed } = await h.refRemove({ ids: [A, B] });
+  await storage.local.set({ refs: [{ id: A, savedAt: 5, note: 'new' }] });
+  await h.refPutBack({ removed });
+  assert.deepEqual(refs(), [{ id: A, savedAt: 5, note: 'new' }, { id: B, savedAt: 0 }]);
+});
