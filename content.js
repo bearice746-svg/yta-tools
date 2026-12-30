@@ -943,7 +943,7 @@
       bar = document.createElement('div');
       bar.id = 'yta-bar';
       bar.innerHTML = `
-        <div class="yta-head"><button class="yta-logo" title="Hide/show">YTA</button><span class="yta-ch"><b></b><span></span></span><button class="yta-chan" hidden></button></div>
+        <div class="yta-head"><button class="yta-logo" title="YTA Tools: hide or show" aria-label="YTA Tools: hide or show">${YTA_LOGO}</button><span class="yta-ch"><b></b><span></span></span><button class="yta-chan" hidden></button></div>
         <div class="yta-tiles">${tile('ratio', 'Outlier score')}${tile('rate', 'Views per day')}${tile('views', 'Views')}${tile('med', 'Channel median')}</div>
         <div class="yta-acts">${button('ref', 'library', 'Save', "Save to the Studio library + copy 'ref: link reason'")}${button('thumb', 'download', 'Thumb', 'Download the highest-resolution thumbnail (Alt+Shift+D)')
           }${button('frame', 'frame', 'Frame', 'Save the current frame as PNG (Alt+Shift+G)')}${button('info', 'info', 'Info', 'Copy title, tags, description, views (Markdown)')

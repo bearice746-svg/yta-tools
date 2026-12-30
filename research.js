@@ -55,8 +55,8 @@ function renderSimilar() {
   nicheVideos = new Map();
   nicheChannels = new Map((r?.channels || []).map(c => [c.id, c]));
   if (!r) {
-    $('svReport').innerHTML = similars.length ? `<h2>Earlier</h2><div class="tablebox"><table class="list"><tbody>${similars.map(s => `<tr><td><a class="cell" href="#similar/${s.id}">${picture({ id: s.id })}<span>${esc(s.title)}<small>${esc(s.channel)} · ${videos(s.videos.length)} found ${ago(s.at)}</small></span></a></td><td class="n"><button class="small" data-svdel="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
-      : similarId ? '' : '<p class="empty">Paste the link of a video that did well. You also get here from the details of any video in Studio, and from the research panel on YouTube.</p>';
+    $('svReport').innerHTML = similars.length ? `<h2>Earlier</h2><div class="tablebox"><table class="list"><tbody>${similars.map(s => `<tr><td><a class="cell" href="#similar/${s.id}">${picture({ id: s.id })}<span>${esc(s.title)}<small>${esc(s.channel)} · ${videos(s.videos.length)} found ${ago(s.at)}</small></span></a></td><td class="n"><button class="ghost small" data-svdel="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+      : similarId ? '' : startBox('What else worked on this idea?', 'Paste the link of a video that did well. You also get here from the details of any video in Studio, and from the research panel on YouTube.');
     return renderSelection();
   }
   const all = r.videos.map(v => ({ ...nicheView(v, nicheChannels.get(v.ch)), alike: v.alike, hit: nicheHit(v.views, nicheChannels.get(v.ch)?.med) })), own = nicheView({ ...r, in: [] }, nicheChannels.get(r.ch));
@@ -67,7 +67,7 @@ function renderSimilar() {
   // By score: real hits first, or a channel with 5 views per video would lead with 400.
   const list = [...lists[show]].sort((a, b) => (similarSort === 'ratio' ? b.hit - a.hit : 0) || (b[similarSort] ?? -1) - (a[similarSort] ?? -1));
   $('svReport').innerHTML = `<div class="crumb"><a href="#similar">Similar videos</a> / ${esc(r.title)}</div>
-    <div class="source"><a href="${videoUrl(r)}" target="_blank" aria-label="Open on YouTube">${picture({ id: r.id })}</a><div><h2>${esc(r.title)}</h2><span class="vsub">${esc(r.channel)}${own.subs != null ? ` · ${short(own.subs)} subs` : ''}${r.views != null ? ` · ${short(r.views)} views` : ''}${r.p ? ' · ' + ago(r.p) : ''}</span><div class="pills">${r.views != null ? pills(own.ratio, own.rate) : ''}</div></div>
+    <div class="source"><a href="${videoUrl(r)}" target="_blank" aria-label="Open on YouTube">${picture({ id: r.id })}</a><div><h2>${esc(r.title)}</h2><span class="vsub">${esc(r.channel)}${own.subs != null ? ` · ${short(own.subs)} subs` : ''}${r.views != null ? ` · ${short(r.views)} views` : ''}${r.p ? ' · ' + ago(r.p) : ''}</span><div class="pills">${r.views != null ? pills(own.ratio, own.rate, true) : ''}</div></div>
       <span class="grow"></span><button data-svagain ${nicheRunning ? 'disabled' : ''}>Look again</button></div>
     <section class="card verdict"><b>${scored.length ? `${hits} of the ${scored.length} similar videos from the past year became a hit.` : 'No similar video from the past year has a score.'}</b>
       <p class="hint">A hit: ${NICHE_HIT}x its channel's median or more, and ${fmt(NICHE_HIT_VIEWS)} views or more. A search mostly shows videos that did well, so this says which versions of the idea worked, not how likely yours is to work.${r.partial ? ' It stopped early, so some have no score.' : ''}</p></section>
@@ -163,13 +163,14 @@ function renderKeywords() {
   nicheVideos = new Map();
   nicheChannels = new Map();
   if (!k) {
-    box.innerHTML = keywords.length ? `<h2>Earlier</h2><div class="tablebox"><table class="list"><tbody>${keywords.map(x => `<tr><td><a class="cell" href="${kwLink(x.id)}"><span>${esc(x.q)}<small>${fmt(x.words.length)} keywords, ${Object.keys(x.checks).length} looked into · ${ago(x.at)}</small></span></a></td><td class="n"><button class="small" data-kwdel="${esc(x.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
-      : '<p class="empty">Type a word from your niche. You get the phrases YouTube suggests for it, and can look into the ones you like.</p>';
+    box.innerHTML = keywords.length ? `<h2>Earlier</h2><div class="tablebox"><table class="list"><tbody>${keywords.map(x => `<tr><td><a class="cell" href="${kwLink(x.id)}"><span>${esc(x.q)}<small>${fmt(x.words.length)} keywords, ${Object.keys(x.checks).length} looked into · ${ago(x.at)}</small></span></a></td><td class="n"><button class="ghost small" data-kwdel="${esc(x.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+      : startBox('What do people type?', 'Type a word from your niche. You get the phrases YouTube suggests for it, and can look into the ones you like.');
     return renderSelection();
   }
   const checked = k.words.filter(w => k.checks[w.t]).map(w => ({ w: w.t, at: k.checks[w.t].at, s: kwStats(k.checks[w.t], w.t, nicheSmall) }));
   const val = { rate: s => s.rate, small: s => s.read ? s.small / s.read : null, named: s => s.n ? -s.named / s.n : null, year: s => s.n ? s.year / s.n : null };
   checked.sort((a, b) => (val[kwSort](b.s) ?? -9) - (val[kwSort](a.s) ?? -9));
+  const rates = scaleOf(checked.map(c => c.s.rateRange)), of = (n, all) => `<b>${n}</b> of ${all}<i class="of" aria-hidden="true">${Array.from({ length: Math.min(all, 40) }, (_, i) => `<u class="${i < n ? 'y' : ''}"></u>`).join('')}</i>`;
   const th = (key, name, tip) => `<th class="n"><button data-kwsort="${key}" class="${kwSort === key ? 'on' : ''}" title="${tip}">${name}${kwSort === key ? (key === 'named' ? ' ↑' : ' ↓') : ''}</button></th>`;
   const q = kwFind.toLowerCase(), kinds = { all: () => true, top: w => w.top, ask: w => KW_ASK.test(w.t) }, shown = k.words.filter(w => kinds[kwShow](w) && w.t.includes(q));
   const open = kwOpen && k.checks[kwOpen] ? checked.find(c => c.w === kwOpen) : null;
@@ -178,7 +179,7 @@ function renderKeywords() {
     <div class="head"><h2>${esc(k.q)}</h2><span class="hint">${fmt(k.words.length)} keywords, read ${ago(k.at)}</span></div>
     ${checked.length ? `<div class="tablebox"><table class="list"><thead><tr><th>Looked into</th>${th('small', 'From small channels', `Of the videos YouTube shows for it, how many come from channels under ${short(nicheSmall)} subscribers`)}${th('rate', 'Videos shown get', 'Median views per day')}${th('named', 'Say it in the title', 'How many have every word of the keyword in the title. Few = hardly anyone aims at it')}${th('year', 'From the past year', 'Few = mostly old videos, so a fresh one may be welcome')}<th></th></tr></thead><tbody>${
       checked.map(({ w, s, at }) => `<tr class="${w === kwOpen ? 'cur' : ''}"><td><button class="ghost name" data-kwopen="${esc(w)}" aria-expanded="${w === kwOpen}" title="Looked up ${ago(at)}. Click to see the videos">${esc(w)}</button></td>
-        <td class="n">${s.read ? `<b>${s.small}</b> of ${s.read}` : '–'}${s.best != null ? `<small>best: ${short(s.best)} views</small>` : ''}</td><td class="n">${s.rate != null ? num(s.rate) + '/day' : '–'}${span(s.rateRange, num)}</td><td class="n">${s.named} of ${s.n}</td><td class="n">${s.year} of ${s.n}</td>
+        <td class="n">${s.read ? of(s.small, s.read) : '–'}${s.best != null ? `<small>best: ${short(s.best)} views</small>` : ''}</td><td class="n cmp">${s.rate != null ? compared(s.rate, num(s.rate) + '/day', s.rateRange, num, rates, true) : '–'}</td><td class="n">${of(s.named, s.n)}</td><td class="n">${of(s.year, s.n)}</td>
         <td class="n"><button class="small" data-kwniche="${esc(w)}">Research niche</button></td></tr>`).join('')}</tbody></table></div>
       <p class="hint">From one search per keyword, without your account. YouTube changes these results all the time, so small differences mean nothing. It doesn't say how often people search for something, so neither can this.</p>` : ''}
     ${open ? `<h2>What YouTube shows for "${esc(kwOpen)}"</h2><div class="grid">${open.s.videos.map(foundCard).join('')}</div>` : ''}

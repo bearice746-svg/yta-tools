@@ -169,7 +169,7 @@ function renderChannel() {
     <div class="tabs" id="chKinds">${Object.entries(KIND_NAME).map(([k, name]) => `<button data-kind="${k}" class="${k === chKind ? 'on' : ''}">${name}</button>`).join('')}</div>
     <div class="tiles four">${tile(c.subs != null ? short(c.subs) : '–', 'Subscribers')}${tile(med ? short(med) : '–', 'Median views')}${tile(up && med ? `${up.hits} of ${n}` : '–', 'Uploads at 3x or more')}${tile(up?.perMonth ? perMonth(up.perMonth) : '–', 'Uploads per month')}</div>
     ${n ? `<section class="card"><h3>${!med ? `Its latest ${n} ${what}` : up.hits ? `${up.hits} of its latest ${n} ${what} reached 3x or more` : `None of its latest ${n} ${what} reached 3x`}</h3>
-      <p class="hint">Views, oldest to newest.${med ? ' Red bars reached 3x the median or more.' : ' Too few uploads for a median.'} Click a bar for the details.</p><div class="plot" id="plot"></div></section>` : up ? `<p class="empty">This channel has no ${what}.</p>` : ''}
+      <p class="hint">Views, oldest to newest.${med ? ` The dashed line is the median, ${short(med)}.` + ' The coloured bars reached 3x the median or more.' : ' Too few uploads for a median.'} Click a bar for the details.</p><div class="plot" id="plot"></div></section>` : up ? `<p class="empty">This channel has no ${what}.</p>` : ''}
     ${saved ? `<section class="card"><h3>In your library</h3>${folderChips(saved, 'chFolder')}<textarea id="chNote" rows="2" placeholder="Why is it interesting?" aria-label="Note">${esc(typed?.id === id ? typed.note : saved.note)}</textarea></section>` : ''}
     ${list.length ? `<div class="bar"><b>${videos(list.length).replace(/videos?$/, what)} collected</b><span class="grow"></span><select id="chSort" aria-label="Sort"><option value="ratio">Highest score</option><option value="rate">Most views per day</option><option value="views">Most views</option><option value="published">Newest upload</option></select></div>
     <div class="grid">${list.slice(0, EX_PAGE).map(seenCard).join('')}</div>` : ''}`;
@@ -184,7 +184,7 @@ function renderChannel() {
 function drawPlot(list, med) {
   const box = $('plot');
   if (!box || !box.clientWidth) return;
-  const W = box.clientWidth, H = 220, left = med ? 44 : 0, bottom = 24, top = 14, unit = med || Math.max(1, ...list.map(v => v.views));
+  const W = box.clientWidth, H = 240, left = med ? 44 : 0, bottom = 24, top = med ? 22 : 14, unit = med || Math.max(1, ...list.map(v => v.views));
   const max = Math.max(1.2, ...list.map(v => v.views / unit)) * 1.05, w = (W - left) / list.length, y = r => top + (H - bottom - top) * (1 - r / max);
   const step = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000].find(s => max / s <= 5) || Math.ceil(max / 5);
   let grid = '';
@@ -192,8 +192,8 @@ function drawPlot(list, med) {
   const age = v => v?.published ? ago(v.published) : '', bw = Math.max(2, Math.min(22, w - 2));
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Views of the latest uploads">${grid}<line x1="${left}" x2="${W}" y1="${H - bottom}" y2="${H - bottom}"/>${list.map((v, i) => {
     const x = left + i * w, r = v.views / unit;
-    return `<g tabindex="0" role="button" data-i="${i}" aria-label="${esc(v.title)}, ${short(v.views)} views${v.ratio != null ? ', ' + ratioText(v.ratio) : ''}"><rect class="hit" x="${x}" y="0" width="${w}" height="${H - bottom}"/><rect class="b ${v.ratio >= 3 ? 'h' : ''}" x="${x + (w - bw) / 2}" y="${Math.min(y(r), H - bottom - 2)}" width="${bw}" height="${Math.max(2, H - bottom - y(r))}" rx="2"/></g>`;
-  }).join('')}${med ? `<line class="m" x1="${left}" x2="${W}" y1="${y(1)}" y2="${y(1)}"/><text class="m" x="${left + 4}" y="${y(1) - 7}">Median ${short(med)}</text>` : ''}
+    return `<g tabindex="0" role="button" data-i="${i}" aria-label="${esc(v.title)}, ${short(v.views)} views${v.ratio != null ? ', ' + ratioText(v.ratio) : ''}"><rect class="hit" x="${x}" y="0" width="${w}" height="${H - bottom}"/><rect class="b ${v.ratio >= 3 ? 'h' : ''}" x="${x + (w - bw) / 2}" y="${Math.min(y(r), H - bottom - 2)}" width="${bw}" height="${Math.max(2, H - bottom - y(r))}" rx="2"/>${v.ratio >= 3 && w > 26 ? `<text class="v" x="${x + w / 2}" y="${Math.max(12, y(r) - 6)}" text-anchor="middle">${ratioText(v.ratio)}</text>` : ''}</g>`;
+  }).join('')}${med ? `<line class="m" x1="${left}" x2="${W}" y1="${y(1)}" y2="${y(1)}"/>` : ''}
     <text x="${left}" y="${H - 6}">${age(list[0]) || 'oldest'}</text><text x="${W}" y="${H - 6}" text-anchor="end">${age(list.at(-1)) || 'newest'}</text></svg><div class="tip" hidden></div>`;
   const tip = box.querySelector('.tip'), at = e => e.target.closest?.('g[data-i]');
   const show = e => {

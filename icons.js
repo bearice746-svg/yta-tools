@@ -24,6 +24,8 @@ const YTA_ICONS = {
   video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.5 9 4.5 3-4.5 3z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   cards: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  similar: '<rect x="3" y="8" width="13" height="11" rx="2"/><path d="M7 5h12a2 2 0 0 1 2 2v8"/>',
+  words: '<path d="M12.5 4H20v7.5L11.5 20 4 12.5z"/><circle cx="16" cy="8" r="1.2"/>',
   rows: '<path d="M4 6h16M4 12h16M4 18h16"/>'
 };
 function ytaIcon(name) {
@@ -31,5 +33,8 @@ function ytaIcon(name) {
 }
 // Only for the extension's own pages: <i data-icon="name"></i> in their HTML.
 function ytaFillIcons() {
-  for (const e of document.querySelectorAll('i[data-icon]')) e.innerHTML = ytaIcon(e.dataset.icon);
+  for (const e of document.querySelectorAll('i[data-icon]')) e.innerHTML = e.dataset.icon === 'logo' ? YTA_LOGO : ytaIcon(e.dataset.icon);
 }
+
+// The logo: uploads around the median of a channel, and the one that broke away.
+const YTA_LOGO = '<svg class="yta-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#c8f542"/><g fill="#131a00"><rect x="6" y="19" width="5" height="7" rx="1"/><rect x="13.5" y="6" width="5" height="20" rx="1"/><rect x="21" y="17" width="5" height="9" rx="1"/></g><path d="M4 15h7.5M20.5 15H28" stroke="#131a00" stroke-width="2" stroke-dasharray="3 1.6"/></svg>';

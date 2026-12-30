@@ -1,37 +1,38 @@
-@font-face { font-family: 'YTRoboto'; src: url(fonts/roboto-latin.woff2) format('woff2'); font-weight: 100 900; }
-:root {
+@font-face { font-family: 'Archivo'; src: url(fonts/archivo-latin.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; ascent-override: 95%; descent-override: 21%; }
+:root { /* the colours of studio.css */
   color-scheme: light dark;
-  --bg: light-dark(#fff, #161616); --btn: light-dark(#eee, #2b2b2b); --btn2: light-dark(#dcdcdc, #3d3d3d); --field: light-dark(#fff, #101010);
-  --ink: light-dark(#0f0f0f, #f3f3f3); --sub: light-dark(#5c5c5c, #a9a9a9); --line: light-dark(#e2e2e2, #2d2d2d);
-  --focus: light-dark(#d4002a, #ff3355); --hot: #d4002a; --good: #b35300;
+  --bg: light-dark(#fff, #131415); --btn: light-dark(#edf0f0, #222528); --btn2: light-dark(#dde2e2, #303438); --field: light-dark(#fff, #0c0d0e);
+  --ink: light-dark(#111415, #f3f5f5); --sub: light-dark(#566062, #a3abad); --line: light-dark(#dde2e2, #2b2e31); --bar: light-dark(#b3bbbc, #596064);
+  --hot: #c8f542; --hot2: #b6e42c; --on: #131a00; --mark: light-dark(#4b7300, #c8f542); --tint: color-mix(in srgb, var(--hot) 24%, var(--btn));
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-body { width: 360px; margin: 0; padding: 12px 14px 8px; font: 14px/1.4 YTRoboto, Roboto, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--ink); }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+body { width: 360px; margin: 0; padding: 12px 14px 8px; font: 14px/1.4 Archivo, "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
 i[data-icon] { display: contents; }
 .yta-i { flex: none; }
-header { display: flex; align-items: center; font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+header { display: flex; align-items: center; font-size: 16px; font-weight: 750; font-stretch: 112%; margin-bottom: 10px; }
 header button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 36px; padding: 0; background: none; }
 header [data-studio=niche] { width: auto; padding: 0 12px; margin: 0 4px 0 auto; background: var(--btn); }
-.logo { background: var(--hot); color: #fff; border-radius: 6px; padding: 2px 7px; margin-right: 6px; }
-button { border: 0; border-radius: 12px; min-height: 36px; padding: 0 12px; cursor: pointer; background: var(--btn); color: var(--ink); font: 500 14px/1.2 YTRoboto, Roboto, "Segoe UI", Arial, sans-serif; }
+.yta-mark { width: 28px; height: 28px; margin-right: 9px; }
+button { border: 0; border-radius: 10px; min-height: 36px; padding: 0 12px; cursor: pointer; background: var(--btn); color: var(--ink); font: 500 14px/1.2 Archivo, "Segoe UI", system-ui, sans-serif; }
 button:hover { background: var(--btn2); }
 button:disabled { opacity: .5; cursor: progress; }
 .wide { width: 100%; margin-bottom: 8px; }
 .muted { color: var(--sub); }
-#prev { height: 140px; max-width: 100%; border-radius: 12px; display: block; margin: 0 auto; }
+#prev { height: 140px; max-width: 100%; border-radius: 10px; display: block; margin: 0 auto; }
 .pills { display: flex; gap: 5px; margin: 9px 0 6px; min-height: 23px; }
 .pill { background: var(--btn); font-size: 13px; font-weight: 600; line-height: 1; padding: 5px 8px; border-radius: 7px; }
-.pill.hot { background: var(--hot); color: #fff; }
-.pill.good { background: var(--good); color: #fff; }
+.pill.hot, .pill.good, .pill.mid, .pill.low { font-size: 14px; font-weight: 750; font-stretch: 112%; }
+.pill.good { background: var(--tint); }
+.pill.hot { background: var(--hot); color: var(--on); }
 #vtitle { font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .icons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 10px 0 8px; }
 .icons button { min-height: 54px; padding: 0; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.icons .pri { background: var(--hot); color: #fff; }
-.icons .pri:hover { background: #b00023; }
+.icons .pri { background: var(--hot); color: var(--on); }
+.icons .pri:hover { background: var(--hot2); }
 .icons .saved .yta-i { fill: currentColor; }
 #why, .chips input { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; min-height: 36px; padding: 6px 11px; font: inherit; }
 #why { width: 100%; }
@@ -48,9 +49,12 @@ nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px;
 nav button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 0 10px; text-align: left; font-size: 13.5px; }
 nav button span { flex: 1; }
 nav small { font-size: 13px; color: var(--sub); }
-nav div { display: flex; background: var(--btn); border-radius: 12px; }
+nav div { display: flex; background: var(--btn); border-radius: 10px; }
 nav div button { flex: 1; }
 nav label { display: flex; align-items: center; padding: 0 12px 0 6px; cursor: pointer; }
 nav > button:nth-child(1):not([hidden]):has(+ [hidden]) { grid-column: 1 / -1; }
-#monState:not(:empty) { background: var(--hot); color: #fff; border-radius: 10px; padding: 0 7px; }
-input[type=checkbox] { accent-color: var(--hot); width: 17px; height: 17px; margin: 0; }
+#monState:not(:empty) { background: var(--hot); color: var(--on); font-weight: 700; border-radius: 6px; padding: 1px 6px; }
+input[type=checkbox] { appearance: none; width: 34px; height: 20px; margin: 0; flex: none; border-radius: 10px; background: var(--bar); position: relative; cursor: pointer; transition: background-color .15s; }
+input[type=checkbox]::before { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s, background-color .15s; }
+input[type=checkbox]:checked { background: var(--hot); }
+input[type=checkbox]:checked::before { transform: translateX(14px); background: var(--on); }

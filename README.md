@@ -14,7 +14,7 @@ Free, with no account, API key, or server. Everything runs in your own browser, 
 2. Open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** → select the extracted folder (the one containing `manifest.json`).
-5. Pin the red ⬇ icon to the toolbar. If a YouTube tab is already open, press F5 once.
+5. Pin the green icon with the three bars to the toolbar. If a YouTube tab is already open, press F5 once.
 
 To update: download the new version, overwrite the folder, click ↻ on the extension's card, then press F5 on open YouTube tabs.
 
@@ -54,6 +54,8 @@ To build it from source instead, run `node build-firefox.js` (needs [Node.js](ht
 
 ## Studio
 Open it from the popup (Alt+Shift+Y) → **Library**. It follows your browser's light or dark theme; change that in **Settings**.
+
+How to read a card: the number is the outlier score, bright green from 3x and dark green from 1.5x. The line next to it shows how far that is from the channel's median, which is the small tick: each sixth of the line is a doubling. In tables, a dot is the number and the line its likely range.
 
 | Tab | What it does |
 |---|---|
@@ -202,9 +204,9 @@ Studio → **Settings** (or the icon at the top of the popup): theme, research p
 | Access to `www.googleapis.com` | syncing with your Google Drive, only after you sign in |
 
 ## Files
-`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `folders.js` (library folders) · `score.js` (channel pages and medians) · `db.js` (the "Seen on YouTube" collection) · `niche.js` (niche finder, similar videos, keywords: reading and counting) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts and ages on cards) · `icons.js` · `theme.js` (light and dark) · `content.js` + `content.css` (buttons, research panel, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `finder.js` (niche finder page) · `research.js` (Similar videos and Keywords pages) · `explore.js` (Seen on YouTube and channel pages in Studio) · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Roboto, OFL license) · `icons/`
+`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `folders.js` (library folders) · `score.js` (channel pages and medians) · `db.js` (the "Seen on YouTube" collection) · `niche.js` (niche finder, similar videos, keywords: reading and counting) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts and ages on cards) · `icons.js` · `theme.js` (light and dark) · `content.js` + `content.css` (buttons, research panel, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `finder.js` (niche finder page) · `research.js` (Similar videos and Keywords pages) · `explore.js` (Seen on YouTube and channel pages in Studio) · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Archivo, and Roboto for the title check; OFL license) · `icons/`
 
 ## License
-MIT, see `LICENSE`. The Roboto font uses the SIL Open Font License 1.1 (`fonts/OFL.txt`).
+MIT, see `LICENSE`. The fonts use the SIL Open Font License 1.1: Roboto (`fonts/OFL.txt`) and Archivo (`fonts/OFL-Archivo.txt`).
 
 This extension is not affiliated with YouTube or Google.

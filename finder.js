@@ -120,16 +120,27 @@ function renderNiche() {
 }
 
 const num = n => short(Math.round(n)), likely = (range, f) => range ? `${f(range[0])} to ${f(range[1])}` : '', span = (range, f) => range ? `<small>${likely(range, f)}</small>` : '';
+// A number and its likely range as a dot on a line. scale = [from, to] for the whole line, the same in every row of a column, so
+// it shows whether ranges overlap. Views are drawn by doublings, or one big topic would flatten the rest.
+function rangeLine(value, range, scale, log) {
+  const f = log ? x => Math.log2(Math.max(x, 1)) : x => x, a = f(scale[0]), b = f(scale[1]), at = x => (Math.max(0, Math.min(1, b > a ? (f(x) - a) / (b - a) : .5)) * 100).toFixed(1);
+  return `<i class="line" aria-hidden="true"><u style="left:${at(range[0])}%;width:${(at(range[1]) - at(range[0])).toFixed(1)}%"></u><b style="left:${at(value)}%"></b></i>`;
+}
+// The scale that fits every range of a column.
+const scaleOf = list => { const all = list.filter(Boolean).flat(); return [Math.min(...all), Math.max(...all)]; };
+const compared = (value, text, range, f, scale, log) => value == null ? '–' : `<b>${text}</b>${range ? rangeLine(value, range, scale, log) + span(range, f) : ''}`;
 // All reports side by side, each number with the range it is likely in. Topics with too little data come last, whatever the sort.
 function nicheTable() {
-  if (!niches.length) return `<p class="empty">Type a topic you are thinking about. You get: how many views new videos on it get, how often small channels break through, how much the biggest channels take, and the videos behind every number.</p>`;
+  if (!niches.length) return startBox('Is this topic worth making?', 'Type a topic you are thinking about. You get: how many views new videos on it get, how often small channels break through, how much the biggest channels take, and the videos behind every number.',
+    `<div class="chips">${['ancient rome history', 'home espresso', 'budget travel japan'].map(t => `<button data-idea="${t}">${t}</button>`).join('')}</div>`);
   const rows = niches.map(r => ({ r, s: nicheStats(r, nicheSmall) })), val = { freshRate: s => s.freshRate, chance: s => s.chance, reach: s => s.reach, usual: s => s.usual, top3: s => s.top3 == null ? null : -s.top3 };
   rows.sort((a, b) => (a.s.data === 'little') - (b.s.data === 'little') || (nicheSort === 'at' ? b.r.at - a.r.at : (val[nicheSort](b.s) ?? -9) - (val[nicheSort](a.s) ?? -9)));
+  const enough = rows.filter(x => x.s.data !== 'little'), scale = Object.fromEntries(['freshRange', 'range', 'reachRange', 'usualRange'].map(k => [k, scaleOf((enough.length ? enough : rows).map(x => x.s[k]))]));
   const th = (key, name, tip) => `<th class="n"><button data-nsort="${key}" class="${nicheSort === key ? 'on' : ''}" title="${tip}">${name}${nicheSort === key ? (key === 'top3' ? ' ↑' : ' ↓') : ''}</button></th>`;
   return `<h2>Your topics</h2><div class="tablebox"><table class="list"><thead><tr><th>Topic</th>${th('freshRate', 'New videos get', 'Median views per day of videos from the last 30 days')}${th('chance', 'Small channel uploads that hit', 'Of the uploads of small channels in this niche in the past year: 3x the channel median or more, with 5,000 views or more')}${th('reach', `Reach ${short(NICHE_REACH)} views`, 'Of the same uploads: how many got this many views')}${th('usual', 'Small channels usually get', 'Median views of their latest uploads')}${th('top3', 'Top 3 channels take', 'Their share of all views on the videos of the past year')}${th('at', 'Read', '')}<th></th></tr></thead><tbody>${
     rows.map(({ r, s }) => { const no = s.data === 'little'; return `<tr class="${no ? 'thin' : ''}"><td><a class="cell" href="${nicheLink(r.id)}"><span>${esc(r.q)}<small>${videos(s.topic)}, ${channels(r.channels.length)}${no ? ' · not enough data' : s.data === 'some' ? ' · small sample' : ''}${r.partial ? ' · stopped early' : ''}</small></span></a></td>
-      <td class="n">${s.freshRate != null ? num(s.freshRate) + '/day' : '–'}${span(s.freshRange, num)}</td><td class="n">${s.tries ? pct(s.chance) : '–'}${span(s.range, pct)}</td><td class="n">${s.tries ? pct(s.reach) : '–'}${span(s.reachRange, pct)}</td><td class="n">${s.usual != null ? num(s.usual) + ' views' : '–'}${span(s.usualRange, num)}</td><td class="n">${s.top3 != null ? pct(s.top3) : '–'}</td><td class="n">${ago(r.at)}</td>
-      <td class="n"><button class="small" data-ndel="${esc(r.id)}">Delete</button></td></tr>`; }).join('')}</tbody></table></div><p class="hint">The small numbers are the likely range. Two topics whose ranges overlap may be just as good.</p>`;
+      <td class="n cmp">${compared(s.freshRate, num(s.freshRate) + '/day', s.freshRange, num, scale.freshRange, true)}</td><td class="n cmp">${compared(s.tries ? s.chance : null, pct(s.chance), s.range, pct, [0, scale.range[1]])}</td><td class="n cmp">${compared(s.tries ? s.reach : null, pct(s.reach), s.reachRange, pct, [0, scale.reachRange[1]])}</td><td class="n cmp">${compared(s.usual, num(s.usual) + ' views', s.usualRange, num, scale.usualRange, true)}</td><td class="n">${s.top3 != null ? pct(s.top3) : '–'}</td><td class="n">${ago(r.at)}</td>
+      <td class="n"><button class="ghost small" data-ndel="${esc(r.id)}">Delete</button></td></tr>`; }).join('')}</tbody></table></div><p class="hint">The dot is the number, the line its likely range. Two topics whose lines overlap may be just as good.</p>`;
 }
 
 const lowNote = v => v.low && v.ratio >= NICHE_HIT ? `<span class="warn" title="With so few views per video, one share or an ad already gives a huge score">Check it: the channel usually gets under ${NICHE_LOW} views</span>` : '';
@@ -141,7 +152,7 @@ function nicheVerdict(s) {
   return `${often}. ${s.usual != null ? `Their normal video gets about ${num(s.usual)} views.` : ''} ${s.won ? `${s.won} of the ${s.small} small channels had a hit in the past year.` : ''}`;
 }
 function nicheReport(r) {
-  const s = nicheStats(r, nicheSmall), tile = (value, name, note) => `<div><b>${value}</b><span>${name}</span>${note ? `<small>${note}</small>` : ''}</div>`, under = short(nicheSmall);
+  const s = nicheStats(r, nicheSmall), tile = (value, name, note, at, range, f, log) => `<div><b>${value}</b><span>${name}</span>${range && at != null ? `<span class="range" title="Likely between these two">${f(range[0])}${rangeLine(at, range, range, log)}${f(range[1])}</span>` : ''}${note ? `<small>${note}</small>` : ''}</div>`, under = short(nicheSmall);
   nicheVideos = new Map(s.videos.map(v => [v.id, v]));
   const on = s.videos.filter(v => !v.off && v.topic), lists = { hits: s.hits, fresh: on.filter(v => v.days != null && v.days <= 31), all: on };
   const list = [...lists[nicheShow]].sort((a, b) => (b[nicheOrder] ?? -1) - (a[nicheOrder] ?? -1)), ideas = nicheIdeas(on, r.q), off = new Set(r.off);
@@ -153,9 +164,9 @@ function nicheReport(r) {
     <p class="hint">${videos(s.topic)} about it from ${channels(new Set(r.videos.map(v => v.ch)).size)}, read ${ago(r.at)}.${unread > 0 ? ` ${channels(unread)} ${unread === 1 ? 'was' : 'were'} not read${r.partial ? ' because it stopped early' : ''}, so ${unread === 1 ? 'it has' : 'they have'} no score.` : ''}</p>
     <section class="card verdict"><b>${nicheVerdict(s)}</b>${s.data === 'some' ? `<p class="hint">Small sample: take these numbers as a hint. Read it again another day to add to it.</p>` : ''}</section>
     <div class="tiles four">
-      ${tile(s.freshRate != null ? num(s.freshRate) + '/day' : '–', 'New videos get', `${s.freshRange ? `likely ${likely(s.freshRange, num)}, ` : ''}from ${videos(s.fresh)} of the last 30 days`)}
-      ${tile(s.tries ? pct(s.chance) : '–', 'Small channel uploads that hit', `${s.range ? `likely ${likely(s.range, pct)}, ` : ''}${fmt(s.made)} of ${fmt(s.tries)} in the past year`)}
-      ${tile(s.usual != null ? num(s.usual) + ' views' : '–', 'Small channels usually get', `${s.usualRange ? `likely ${likely(s.usualRange, num)}, ` : ''}from ${channels(s.small)}`)}
+      ${tile(s.freshRate != null ? num(s.freshRate) + '/day' : '–', 'New videos get', `from ${videos(s.fresh)} of the last 30 days`, s.freshRate, s.freshRange, num, true)}
+      ${tile(s.tries ? pct(s.chance) : '–', 'Small channel uploads that hit', `${fmt(s.made)} of ${fmt(s.tries)} in the past year`, s.chance, s.range, pct)}
+      ${tile(s.usual != null ? num(s.usual) + ' views' : '–', 'Small channels usually get', `from ${channels(s.small)}`, s.usual, s.usualRange, num, true)}
       ${tile(s.top3 != null ? pct(s.top3) : '–', 'Top 3 channels take', `of the views on the past year's videos, ${channels(s.channels)}`)}
     </div>
     ${ideas.length ? `<h2>Often in these titles</h2><p class="hint">Phrases at least 3 of these channels use. Click one to look into it next.</p><div class="chips ideas">${ideas.map(i => `<button data-idea="${esc(i.text)}" title="${i.channels} channels use it${i.rate != null ? `, median ${short(Math.round(i.rate))} views a day` : ''}">${esc(i.text)} <small>${i.channels}</small></button>`).join('')}</div>` : ''}

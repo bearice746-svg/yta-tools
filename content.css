@@ -13,9 +13,9 @@
 .yta-star { left: 42px; }
 .yta-host:hover > .yta-dl, .yta-host:hover > .yta-star { opacity: 1; }
 .yta-dl .yta-i, .yta-star .yta-i { width: 18px; height: 18px; pointer-events: none; }
-.yta-dl:hover, .yta-star:hover { background: #d4002a; }
+.yta-dl:hover, .yta-star:hover { background: #c8f542; color: #131a00; }
 .yta-dl.busy, .yta-star.busy { opacity: 1; background: #555; cursor: progress; }
-.yta-star.saved { background: #d4002a; }
+.yta-star.saved { background: #c8f542; color: #131a00; }
 .yta-star.saved .yta-i { fill: currentColor; }
 .yta-dl.done { opacity: 1; background: #188038; }
 
@@ -29,8 +29,8 @@
 /* in a grid, the link is 12px taller than its thumbnail */
 ytd-rich-item-renderer .ytLockupViewModelContentImage > .yta-badge { bottom: 18px; }
 .yta-badge b { font-size: 13px; font-weight: 700; }
-.yta-badge.hot { background: #d4002a; }
-.yta-badge.good { background: #b35300; }
+.yta-badge.hot { background: #c8f542; color: #131a00; }
+.yta-badge.good { background: #2f3b0c; color: #dcf58f; }
 .yta-badge.low { background: rgba(0, 0, 0, .55); color: #ccc; }
 
 /* below the chosen score: the card fades until you point at it */
@@ -49,7 +49,8 @@ ytd-rich-item-renderer .ytLockupViewModelContentImage > .yta-badge { bottom: 18p
 #yta-bar button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 13px/1.2 Roboto, Arial, sans-serif; color: var(--ink); }
 #yta-bar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 #yta-bar .yta-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-#yta-bar .yta-logo { background: #d4002a; color: #fff; border-radius: 7px; padding: 5px 8px; font-weight: 800; user-select: none; }
+#yta-bar .yta-logo { flex: none; width: 32px; height: 32px; border-radius: 8px; }
+#yta-bar .yta-logo svg { display: block; width: 100%; height: 100%; }
 #yta-bar [hidden] { display: none !important; }
 #yta-bar .yta-ch { flex: 1; min-width: 0; }
 #yta-bar .yta-ch * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -68,14 +69,14 @@ ytd-rich-item-renderer .ytLockupViewModelContentImage > .yta-badge { bottom: 18p
 #yta-bar .yta-tiles div { background: var(--up); border-radius: 12px; padding: 9px 12px; }
 #yta-bar .yta-tiles b { display: block; font-size: 20px; line-height: 1.25; font-weight: 700; }
 #yta-bar .yta-tiles span { color: var(--sub); }
-#yta-bar .yta-tiles .hot { background: #d4002a; }
-#yta-bar .yta-tiles .good { background: #b35300; }
-#yta-bar .yta-tiles .hot *, #yta-bar .yta-tiles .good * { color: #fff; }
+#yta-bar .yta-tiles .hot { background: #c8f542; }
+#yta-bar .yta-tiles .hot * { color: #131a00; }
+#yta-bar .yta-tiles .good { background: color-mix(in srgb, #c8f542 26%, var(--up)); }
 #yta-bar .yta-acts { display: grid; grid-template-columns: repeat(6, minmax(58px, 1fr)); gap: 5px; }
 #yta-bar .yta-acts button { background: var(--up); border-radius: 12px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0; font-size: 11.5px; }
 #yta-bar .yta-acts button:hover { background: var(--up2); }
-#yta-bar .yta-acts [data-act=ref] { background: #d4002a; color: #fff; }
-#yta-bar .yta-acts [data-act=ref]:hover { background: #b00023; }
+#yta-bar .yta-acts [data-act=ref] { background: #c8f542; color: #131a00; }
+#yta-bar .yta-acts [data-act=ref]:hover { background: #b6e42c; }
 #yta-bar .saved .yta-i { fill: currentColor; }
 #yta-bar .yta-acts button.busy { opacity: .5; }
 #yta-bar .yta-acts button.done { background: #188038; color: #fff; }

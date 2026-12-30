@@ -40,6 +40,9 @@ function renderNav() {
   const at = tab === 'channel' ? cameFrom : tab, folder = at === 'library' && libFolder !== null;
   for (const b of $('nav').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === at && !folder);
   for (const b of $('libFolders').children) b.classList.toggle('on', folder && folderKey(b.dataset.folder) === folderKey(libFolder));
+  // In a narrow window the menu is one row: bring the open page into view.
+  const nav = $('nav'), on = nav.querySelector('button.on');
+  if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
 }
 function setMini(on) { $('app').classList.toggle('mini', on); localStorage.setItem('yta-nav-mini', on ? '1' : '0'); }
 $('navMini').onclick = () => setMini(!$('app').classList.contains('mini'));
@@ -60,8 +63,16 @@ function openFolder(name) {
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
 // Score and views per day, on every card.
-const pills = (ratio, rate) => (ratio != null ? `<span class="pill ${ratioLevel(ratio)}" title="Views ÷ the channel's median">${ratioText(ratio)}</span>` : '')
-  + (rate != null ? `<span class="pill" title="Average views per day since the upload">${short(rate)}/day</span>` : '');
+const pills = (ratio, rate, meter) => (ratio != null ? `<span class="score ${ratioLevel(ratio)}" title="Views ÷ the channel's median">${ratioText(ratio)}</span>${meter ? scoreMeter(ratio) : ''}` : '')
+  + (rate != null ? `<span class="rate" title="Average views per day since the upload">${short(rate)}/day</span>` : '');
+// How far from the median: the tick is 1x, every sixth of the line is a doubling, from 0.25x to 16x.
+function scoreMeter(ratio) {
+  const at = Math.max(0, Math.min(1, (Math.log2(Math.max(ratio, .01)) + 2) / 6)) * 100, from = Math.min(at, 100 / 3);
+  return `<i class="meter ${ratioLevel(ratio)}" aria-hidden="true"><u style="left:${from.toFixed(1)}%;width:${Math.abs(at - 100 / 3).toFixed(1)}%"></u></i>`;
+}
+// Bars of the logo, for a page that has nothing yet.
+const START_ART = '<svg viewBox="0 0 116 84" aria-hidden="true"><g fill="var(--bar)"><rect x="4" y="52" width="14" height="28" rx="3"/><rect x="26" y="44" width="14" height="36" rx="3"/><rect x="70" y="56" width="14" height="24" rx="3"/><rect x="92" y="47" width="14" height="33" rx="3"/></g><rect x="48" y="6" width="14" height="74" rx="3" fill="var(--mark)"/><path d="M0 40h44M66 40h50" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/></svg>';
+const startBox = (title, text, more = '') => `<div class="start">${START_ART}<div><b>${title}</b><p>${text}</p>${more}</div></div>`;
 const daysOld = (published, at = Date.now()) => published ? (at - published) / 864e5 : null;
 const clock = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? `${h}:${String(m).padStart(2, '0')}` : m) + ':' + String(s % 60).padStart(2, '0'); };
 const picture = (v, img) => `<span class="hthumb ${v.isShort ? 'short' : ''}" style="background-image:url('${thumbUrl(v, img)}')">${v.isShort ? '<em>Shorts</em>' : v.seconds ? `<em>${clock(v.seconds)}</em>` : ''}</span>`;
@@ -70,7 +81,7 @@ const picture = (v, img) => `<span class="hthumb ${v.isShort ? 'short' : ''}" st
 function videoCard(v, { img, extra = '', lines, save }) {
   const saved = save && isSaved(v.id);
   return `<div class="vid ${saved ? 'saved' : ''}" data-id="${v.id}"><a class="vlink" href="${videoUrl(v)}" target="_blank" title="${esc(`${v.title}\n${v.channel}`)}">${picture(v, img)}
-      <span class="vmeta"><span class="pills">${pills(v.ratio, v.rate)}${extra}</span><span class="vtitle">${esc(v.title)}</span>${lines.filter(Boolean).map(l => `<span class="vsub">${l}</span>`).join('')}</span></a>
+      <span class="vmeta"><span class="pills">${pills(v.ratio, v.rate, true)}${extra}</span><span class="vtitle">${esc(v.title)}</span>${lines.filter(Boolean).map(l => `<span class="vsub">${l}</span>`).join('')}</span></a>
       ${save && !saved ? `<button class="quick" data-save="${v.id}" title="Save to library" aria-label="Save ${esc(v.title)}">${ytaIcon('library')}</button>` : ''}</div>`;
 }
 
@@ -301,14 +312,14 @@ async function renderMonitor() {
     return `<div class="hit ${h.seen ? '' : 'new'}" data-id="${h.id}">
       <a class="hthumb ${h.isShort ? 'short' : ''}" href="${url}" target="_blank" aria-label="${esc(h.title)}" style="background-image:url('${thumb}')">${h.isShort ? '<em>Shorts</em>' : ''}</a>
       <div class="vmeta">
-        <span class="pills">${pills(h.ratio, perDay(h.views, daysOld(h.published, h.updated || h.foundAt)))}</span>
+        <span class="pills">${pills(h.ratio, perDay(h.views, daysOld(h.published, h.updated || h.foundAt)), true)}</span>
         <a class="vtitle" href="${url}" target="_blank">${esc(h.title)}</a>
-        <a class="vsub" href="#channel/${h.ch}">${esc(h.chTitle)}</a>
-        <span class="vsub">${short(h.views)} views · ${ago(h.published)} · median ${short(h.base)}</span>
+        <span class="vsub"><a href="#channel/${h.ch}">${esc(h.chTitle)}</a> · ${ago(h.published)}</span>
+        <span class="vsub">${short(h.views)} views · median ${short(h.base)}</span>
         <div class="hbtn">
           <button class="small" data-act="ref">Save</button>
           <button class="small" data-act="thumb">Thumbnail</button>
-          ${h.seen ? '' : '<button class="small ghost" data-act="seen">Mark as seen</button>'}
+          ${h.seen ? '' : '<button class="small ghost" data-act="seen" title="Mark as seen">Seen</button>'}
         </div>
       </div></div>`;
   }).join('') : '<p class="empty">No outliers yet. Add a channel, then click "Check now".</p>';
@@ -640,7 +651,7 @@ async function renderDetail() {
   if (openId !== r.id) return;
   const said = $('detStatus'), old = said && box.dataset.id === r.id ? [said.textContent, said.classList.contains('err')] : null;
   const typing = document.activeElement?.id === 'detNote' && box.dataset.id === r.id ? document.activeElement.selectionStart : null;
-  const tile = (value, name) => `<div><b>${value}</b><span>${name}</span></div>`;
+  const tile = (value, name, cls = '') => `<div class="${cls}"><b>${value}</b><span>${name}</span></div>`;
   const act = (a, icon, name) => `<button data-act="${a}">${ytaIcon(icon)}${name}</button>`;
   const ch = chanId(r), c = (RESEARCH.includes(tab) && nicheChannels.get(ch)) || exChannels.get(ch) || chans.find(x => x.id === ch), now = refNow[r.id], perDayNow = ref ? rate(r) : r.rate;
   box.dataset.id = r.id;
@@ -649,7 +660,7 @@ async function renderDetail() {
     <h2>${esc(r.title)}</h2>
     ${ch ? `<a class="chline" href="#channel/${ch}">${avatar(c)}<span>${esc(r.channel || c?.title)}<small>${c?.subs != null ? short(c.subs) + ' subscribers' : 'Open channel'}</small></span></a>` : `<span class="vsub">${esc(r.channel)}</span>`}
     <div class="tiles">
-      ${tile(r.ratio != null ? ratioText(r.ratio) : '–', 'Outlier score')}${tile(perDayNow != null ? short(perDayNow) : '–', 'Views per day')}
+      ${tile(r.ratio != null ? ratioText(r.ratio) : '–', 'Outlier score', r.ratio != null ? ratioLevel(r.ratio) : '')}${tile(perDayNow != null ? short(perDayNow) : '–', 'Views per day')}
       ${tile(r.views != null ? short(r.views) : '–', ref ? 'Views when saved' : 'Views')}${tile(r.published ? ago(r.published).replace(' ago', '') : '–', 'Since the upload')}
     </div>
     ${ref ? `${now?.v && r.views ? `<h3>Views since you saved it, ${ago(r.savedAt)}</h3>
