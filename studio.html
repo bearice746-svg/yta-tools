@@ -104,12 +104,32 @@
     <p class="lead">Videos you saved with ⭐ on YouTube or in the channel monitor. Views, multiple of the channel's median, and thumbnail are kept as they were when you saved the video.</p>
 
     <section class="card actions">
-      <input id="libSearch" class="grow" placeholder="Search title, channel, or note">
+      <input id="libSearch" class="grow" placeholder="Search title, channel, note, or folder">
       <select id="libKind"><option value="">Videos + Shorts</option><option value="video">Videos</option><option value="short">Shorts</option></select>
+      <select id="libChannel"></select>
+      <select id="libMin"><option value="0">Any score</option><option value="1.5">≥ 1.5x</option><option value="2">≥ 2x</option><option value="3">≥ 3x</option><option value="5">≥ 5x</option><option value="10">≥ 10x</option></select>
       <select id="libSort"><option value="savedAt">Newest saved</option><option value="ratio">Highest outlier</option><option value="views">Most views</option></select>
-      <button id="libMd" class="ghost">Copy as Markdown</button>
-      <button id="libCsv" class="ghost">Export CSV</button>
     </section>
+    <div class="folders" id="libFolders"></div>
+    <div class="actions">
+      <span id="libCount" class="hint grow"></span>
+      <button id="libView" class="ghost small"></button>
+      <button id="libSelect" class="ghost small">Select</button>
+      <button id="libMd" class="ghost small">Copy as Markdown</button>
+      <button id="libCsv" class="ghost small">Export CSV</button>
+    </div>
+    <section class="card actions selbar" id="libBar" hidden>
+      <b id="selCount"></b>
+      <button id="selAll" class="ghost small">Select all</button>
+      <input id="selFolder" list="folderNames" placeholder="Folder name" maxlength="40">
+      <button id="selAdd" class="small">Add to folder</button>
+      <button id="selMove" class="small ghost"></button>
+      <button id="selOut" class="small ghost"></button>
+      <span class="grow"></span>
+      <button id="selThumbs" class="small ghost">⬇ Thumbnails</button>
+      <button id="selRemove" class="small ghost">Remove from library</button>
+    </section>
+    <datalist id="folderNames"></datalist>
     <div id="libStatus" class="status"></div>
     <div id="library" class="hits"></div>
     <p><button id="libMore" class="ghost" hidden>Show more</button></p>
@@ -147,6 +167,7 @@
   </main>
 
   <script src="auth.js"></script>
+  <script src="folders.js"></script>
   <script src="studio.js"></script>
 </body>
 </html>

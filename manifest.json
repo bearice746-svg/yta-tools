@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YTA Tools",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoQNrEoGaawgXATdZ0hCreHgxA0lI3X1VoU//JqV5Xhq2CNla83KEriLtBUaBrxCI6ZBHB/AkqBP6f2lfXPm2XvtW+/TbOzpyM+4QRUr/EG4atS4TZUseT+3tZXWq56U1i6GOi2iAqnq/htNi+W2vz5Uu+5yeQQ6kjaaNJwwCiiaBTnSR/trY7+fHEp16/4innKCm51RCpid+1kZa+rPUDCct39wGtdg402EeluyZxpU51WK78MnihG4ztUIC0PeR8yOZE8mU0vHc44iGMmp9gnvnLdQct2Z9ThOPaLwebPoHU67mdQGQdruuPD9hoiR2hl2YsJIwX7Y1Wq+eLUzbvwIDAQAB",
   "description": "YouTube research tools: 1-click thumbnails, frames, info + tags, transcripts, bulk download, outlier badges, feed and title tests.",
   "icons": {
@@ -39,6 +39,7 @@
       ],
       "js": [
         "views.js",
+        "folders.js",
         "content.js"
       ],
       "css": [

@@ -334,25 +334,75 @@ chrome.storage.onChanged.addListener((ch, area) => {
 // ================= LIBRARY =================
 const LIB_PAGE = 60;
 let refs = [], libLimit = LIB_PAGE, libRun = 0;
+let libFolder = null; // null = all, '' = videos without a folder, otherwise the folder's name
+let selecting = false, gallery = localStorage.getItem('yta-lib-gallery') === '1';
+const selected = new Set();
+const videos = n => `${n} video${n === 1 ? '' : 's'}`;
 
 function libList() {
   const q = $('libSearch').value.trim().toLowerCase(), kind = $('libKind').value, key = $('libSort').value;
+  const min = +$('libMin').value, channel = $('libChannel').value;
   return refs
-    .filter(r => (!kind || r.isShort === (kind === 'short')) && (!q || `${r.title}\n${r.channel}\n${r.note}`.toLowerCase().includes(q)))
+    .filter(r => (!kind || r.isShort === (kind === 'short')) && (!channel || r.channel === channel) && (!min || r.ratio >= min)
+      && (libFolder === null || (libFolder ? inFolder(r, libFolder) : !foldersOf(r).length))
+      && (!q || `${r.title}\n${r.channel}\n${r.note}\n${foldersOf(r).join('\n')}`.toLowerCase().includes(q)))
     .sort((a, b) => (b[key] ?? -1) - (a[key] ?? -1));
+}
+// What the buttons work on: the selected videos, or everything the filters show.
+const libPicked = () => selecting && selected.size ? libList().filter(r => selected.has(r.id)) : libList();
+
+// Folder buttons, channel list, and folder suggestions.
+function renderLibFilters() {
+  const list = folderList(refs).sort((a, b) => a.name.localeCompare(b.name));
+  if (libFolder && !list.some(f => folderKey(f.name) === folderKey(libFolder))) libFolder = null;
+  const none = refs.filter(r => !foldersOf(r).length).length;
+  if (libFolder === '' && !none) libFolder = null;
+  const chip = (attr, name, n, on) => `<button class="fchip ${on ? 'on' : ''}" ${attr}>${esc(name)}<small>${n}</small></button>`;
+  $('libFolders').innerHTML = !list.length ? (refs.length ? '<span class="hint">No folders yet. Click "+ folder" on a video, or use Select for several at once.</span>' : '')
+    : chip('data-all', 'All', refs.length, libFolder === null)
+      + list.map(f => chip(`data-folder="${esc(f.name)}"`, '📁 ' + f.name, f.count, !!libFolder && folderKey(f.name) === folderKey(libFolder))).join('')
+      + (none ? chip('data-none', 'No folder', none, libFolder === '') : '')
+      + (libFolder ? '<button class="ghost small" data-rename>Rename folder</button><button class="ghost small" data-delete>Delete folder</button>' : '');
+  $('folderNames').innerHTML = list.map(f => `<option value="${esc(f.name)}">`).join('');
+
+  const count = {}, before = $('libChannel').value;
+  for (const r of refs) if (r.channel) count[r.channel] = (count[r.channel] || 0) + 1;
+  $('libChannel').innerHTML = '<option value="">All channels</option>' + Object.keys(count).sort((a, b) => a.localeCompare(b))
+    .map(c => `<option value="${esc(c)}">${esc(c)} (${count[c]})</option>`).join('');
+  $('libChannel').value = Object.hasOwn(count, before) ? before : '';
+}
+
+function renderSelection() {
+  $('libBar').hidden = !selecting;
+  $('library').classList.toggle('selecting', selecting);
+  $('libSelect').textContent = selecting ? 'Done selecting' : 'Select';
+  $('selCount').textContent = `${selected.size} selected`;
+  for (const id of ['selAdd', 'selMove', 'selOut', 'selThumbs', 'selRemove']) $(id).disabled = !selected.size;
+  $('selMove').hidden = $('selOut').hidden = !libFolder;
+  $('selMove').textContent = 'Move to folder';
+  $('selOut').textContent = `Take out of "${libFolder}"`;
+  for (const c of $('library').querySelectorAll('.hit')) c.classList.toggle('sel', selecting && selected.has(c.dataset.id));
 }
 
 async function renderLibrary() {
   const run = ++libRun;
+  renderLibFilters();
   const list = libList(), shown = list.slice(0, libLimit);
+  // Never act on videos the filters hide.
+  const ids = new Set(list.map(r => r.id));
+  for (const id of selected) if (!ids.has(id)) selected.delete(id);
   const imgs = await chrome.storage.local.get(shown.map(r => 'refimg:' + r.id));
   if (run !== libRun) return; // a newer render has started
+  $('library').classList.toggle('gallery', gallery);
+  $('libView').textContent = gallery ? 'Show details' : 'Show gallery';
+  $('libCount').textContent = refs.length ? (list.length === refs.length ? videos(refs.length) : `${list.length} of ${videos(refs.length)}`) : '';
   $('library').innerHTML = shown.length ? shown.map(r => `<div class="hit" data-id="${r.id}">
-      <a class="hthumb ${r.isShort ? 'short' : ''}" href="${videoUrl(r)}" target="_blank" style="background-image:url('${imgs['refimg:' + r.id] || `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`}')">${r.ratio != null ? `<span class="ratio">${r.ratio}x</span>` : ''}</a>
+      <a class="hthumb ${r.isShort ? 'short' : ''}" href="${videoUrl(r)}" target="_blank" title="${esc(`${r.title}\n${r.channel}`)}" style="background-image:url('${imgs['refimg:' + r.id] || `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`}')">${r.ratio != null ? `<span class="ratio">${r.ratio}x</span>` : ''}</a>
       <div class="hbody">
         <a class="htitle" href="${videoUrl(r)}" target="_blank">${esc(r.title)}</a>
         <span class="hmeta">${esc(r.channel)} · ${r.isShort ? 'Shorts' : 'Video'}</span>
         <span class="hmeta">${r.views != null ? fmt(r.views) + ' views · ' : ''}saved ${ago(r.savedAt)}</span>
+        <div class="in">${foldersOf(r).map(f => `<button data-out="${esc(f)}" title="Take out of this folder">${esc(f)} ✕</button>`).join('')}<button data-act="folder">+ folder</button></div>
         <textarea rows="2" placeholder="Why is it interesting?">${esc(r.note)}</textarea>
         <div class="hbtn">
           <button class="small ghost" data-act="thumb">⬇ Thumbnail</button>
@@ -360,28 +410,119 @@ async function renderLibrary() {
           <button class="small ghost" data-act="remove">remove</button>
         </div>
       </div></div>`).join('')
-    : `<p class="empty">${refs.length ? 'No saved video matches.' : 'Nothing saved yet. Open a video on YouTube and click ⭐ Ref.'}</p>`;
+    : `<p class="empty">${refs.length ? 'No saved video matches.' : 'Nothing saved yet. Point at a video on YouTube and click ⭐.'}</p>`;
   $('libMore').hidden = list.length <= libLimit;
   $('libMore').textContent = `Show more (${list.length - shown.length} left)`;
+  renderSelection();
 }
 
-function libReset() { libLimit = LIB_PAGE; renderLibrary(); }
-$('libSearch').oninput = $('libKind').onchange = $('libSort').onchange = libReset;
+function libReset() { libLimit = LIB_PAGE; return renderLibrary(); }
+$('libSearch').oninput = $('libKind').onchange = $('libSort').onchange = $('libChannel').onchange = $('libMin').onchange = libReset;
 $('libMore').onclick = () => { libLimit += LIB_PAGE; renderLibrary(); };
+$('libView').onclick = () => { gallery = !gallery; localStorage.setItem('yta-lib-gallery', gallery ? '1' : '0'); renderLibrary(); };
 
+// ---------- folders ----------
+async function setFolders(ids, add, remove, done) {
+  const r = await send({ type: 'refFolders', ids, add, remove });
+  status($('libStatus'), r?.ok ? done : 'Folder not changed: ' + (r?.error || 'reload the extension'), !r?.ok);
+  return !!r?.ok;
+}
+$('libFolders').addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const from = libFolder;
+  if ('rename' in b.dataset) {
+    const to = folderName(prompt('New name for this folder:', from) ?? '');
+    if (!to || to === from) return;
+    if (folderKey(to) !== folderKey(from) && folderList(refs).some(f => folderKey(f.name) === folderKey(to)) && !confirm(`"${to}" already exists. Put the videos of "${from}" in it?`)) return;
+    const r = await send({ type: 'folderRename', from, to });
+    if (r?.ok) { ({ refs = [] } = await chrome.storage.local.get('refs')); libFolder = to; await libReset(); }
+    return status($('libStatus'), r?.ok ? 'Folder renamed.' : 'Not renamed: ' + (r?.error || 'reload the extension'), !r?.ok);
+  }
+  if ('delete' in b.dataset) {
+    const n = refs.filter(r => inFolder(r, from)).length;
+    if (!confirm(`Delete the folder "${from}"? Its ${videos(n)} will stay in the library.`)) return;
+    const r = await send({ type: 'folderRename', from, to: '' });
+    return status($('libStatus'), r?.ok ? 'Folder deleted. Its videos are still in the library.' : 'Not deleted: ' + (r?.error || 'reload the extension'), !r?.ok);
+  }
+  libFolder = 'all' in b.dataset ? null : 'none' in b.dataset ? '' : b.dataset.folder;
+  libReset();
+});
+
+// ---------- several at once ----------
+$('libSelect').onclick = () => { selecting = !selecting; selected.clear(); renderSelection(); };
+$('selAll').onclick = () => {
+  const list = libList(), all = list.every(r => selected.has(r.id));
+  for (const r of list) all ? selected.delete(r.id) : selected.add(r.id);
+  renderSelection();
+};
+async function selToFolder(move) {
+  const name = folderName($('selFolder').value), ids = [...selected];
+  if (!name) { status($('libStatus'), 'Type a folder name first.', true); return $('selFolder').focus(); }
+  const out = move && folderKey(name) !== folderKey(libFolder) ? [libFolder] : [];
+  if (await setFolders(ids, [name], out, `${videos(ids.length)} ${move ? 'moved' : 'added'} to "${name}".`)) $('selFolder').value = '';
+}
+$('selAdd').onclick = () => selToFolder(false);
+$('selMove').onclick = () => selToFolder(true);
+$('selFolder').onkeydown = e => { if (e.key === 'Enter' && selected.size) selToFolder(false); };
+$('selOut').onclick = () => setFolders([...selected], [], [libFolder], `${videos(selected.size)} taken out of "${libFolder}".`);
+$('selRemove').onclick = async () => {
+  const ids = [...selected];
+  if (!confirm(`Remove ${videos(ids.length)} from the library, with their notes?`)) return;
+  const r = await send({ type: 'refRemove', ids });
+  status($('libStatus'), r?.ok ? `${videos(ids.length)} removed.` : 'Not removed: ' + (r?.error || 'reload the extension'), !r?.ok);
+};
+$('selThumbs').onclick = async () => {
+  const items = libPicked().map(({ id, isShort, title, views, ratio }) => ({ id, isShort, title, views, ratio }));
+  status($('libStatus'), `Downloading ${items.length} thumbnail${items.length === 1 ? '' : 's'}... (to stop, open the YTA Tools popup)`);
+  const r = await send({ type: 'bulk', items, page: 'Library' + (libFolder ? ' - ' + libFolder : '') });
+  status($('libStatus'), r?.ok ? `${r.stopped ? 'Stopped' : 'Done'}: ${r.done}/${r.total} + _list.csv${r.failed ? ` (${r.failed} failed)` : ''}` : 'Failed: ' + r?.error, !r?.ok);
+};
+// While selecting, a click anywhere on a card selects it instead of opening the video.
+$('library').addEventListener('click', e => {
+  const card = selecting && e.target.closest('.hit');
+  if (!card) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  selected.has(card.dataset.id) ? selected.delete(card.dataset.id) : selected.add(card.dataset.id);
+  renderSelection();
+}, true);
+
+// ---------- one video ----------
 $('library').addEventListener('change', async e => {
   const id = e.target.closest('textarea') && e.target.closest('.hit').dataset.id;
   if (!id) return;
   const r = await send({ type: 'refNote', id, note: e.target.value.trim() });
   status($('libStatus'), r?.ok ? 'Note saved.' : 'Note not saved: ' + r?.error, !r?.ok);
 });
+// "+ folder" turns into a text field.
+function askFolder(btn, id) {
+  const input = document.createElement('input');
+  input.placeholder = 'Folder name';
+  input.maxLength = 40;
+  input.setAttribute('list', 'folderNames');
+  let done = false;
+  const finish = async save => {
+    if (done) return;
+    done = true;
+    const name = save && folderName(input.value);
+    input.replaceWith(btn);
+    if (name) await setFolders([id], [name], [], `Added to "${name}".`);
+  };
+  input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) finish(true); if (e.key === 'Escape') finish(false); };
+  input.onblur = () => finish(true);
+  btn.replaceWith(input);
+  input.focus();
+}
 $('library').addEventListener('click', async e => {
-  const btn = e.target.closest('button[data-act]');
+  const btn = e.target.closest('button');
   const card = btn?.closest('.hit');
   const r = card && refs.find(x => x.id === card.dataset.id);
   if (!r) return;
-  if (btn.dataset.act === 'remove') {
-    if (confirm(`Remove "${r.title}" from the library?`)) await send({ type: 'refRemove', id: r.id });
+  if (btn.dataset.out) await setFolders([r.id], [], [btn.dataset.out], `Taken out of "${btn.dataset.out}".`);
+  else if (btn.dataset.act === 'folder') askFolder(btn, r.id);
+  else if (btn.dataset.act === 'remove') {
+    if (confirm(`Remove "${r.title}" from the library?`)) await send({ type: 'refRemove', ids: [r.id] });
   } else if (btn.dataset.act === 'copy') {
     await navigator.clipboard.writeText(`ref: ${videoUrl(r)} ${card.querySelector('textarea').value.trim()}`.trim());
     btn.textContent = '✓ copied';
@@ -403,7 +544,7 @@ async function saveFile(sub, file, text, mime) {
 const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD, local time
 
 $('libMd').onclick = async () => {
-  const list = libList();
+  const list = libPicked();
   if (!list.length) return status($('libStatus'), 'Nothing to copy.', true);
   const line = s => s.replace(/\s+/g, ' ').trim();
   await navigator.clipboard.writeText(list.map(r => {
@@ -413,10 +554,10 @@ $('libMd').onclick = async () => {
   status($('libStatus'), `Copied ${list.length} video${list.length === 1 ? '' : 's'} as Markdown.`);
 };
 $('libCsv').onclick = async () => {
-  const list = libList();
+  const list = libPicked();
   if (!list.length) return status($('libStatus'), 'Nothing to export.', true);
-  const rows = [['saved', 'title', 'channel', 'type', 'views', 'x_median', 'note', 'url'],
-    ...list.map(r => [new Date(r.savedAt).toLocaleDateString('sv'), r.title, r.channel, r.isShort ? 'Shorts' : 'Video', r.views ?? '', r.ratio ?? '', r.note, videoUrl(r)])];
+  const rows = [['saved', 'title', 'channel', 'type', 'views', 'x_median', 'folders', 'note', 'url'],
+    ...list.map(r => [new Date(r.savedAt).toLocaleDateString('sv'), r.title, r.channel, r.isShort ? 'Shorts' : 'Video', r.views ?? '', r.ratio ?? '', foldersOf(r).join('; '), r.note, videoUrl(r)])];
   const csv = '\ufeff' + rows.map(r => r.map(v => /[",\r\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\r\n');
   try { status($('libStatus'), 'Saved to Downloads/' + await saveFile('library', `yta-library-${today()}.csv`, csv, 'text/csv')); }
   catch (e) { status($('libStatus'), 'Failed: ' + e.message, true); }
@@ -424,7 +565,7 @@ $('libCsv').onclick = async () => {
 
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== 'local' || !ch.refs) return;
-  const ids = l => l.map(r => `${r.id} ${r.views} ${r.ratio}`).join();
+  const ids = l => l.map(r => `${r.id} ${r.views} ${r.ratio} ${foldersOf(r)}`).join();
   const before = ids(refs);
   refs = ch.refs.newValue || [];
   if (ids(refs) !== before) return renderLibrary();

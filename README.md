@@ -40,7 +40,7 @@ To build it from source instead, run `node build-firefox.js` (needs [Node.js](ht
 | Shorts | automatic | 9:16 version (360x640); can be switched to 16:9 in Settings |
 | **Frame** | Toolbar 📷, popup, or **Alt+Shift+G** | `YTA/frame/<channel>/<title> [id] 01m23s.png`, at the resolution currently playing |
 | **Info + tags** | Toolbar 📋 or popup | Copied as Markdown: title, link, channel, upload date, views (+ views/day), duration, category, **hidden tags**, description |
-| **1-click save** | Hover any thumbnail → ⭐ button next to ⬇ | Saves the video to your Studio library without opening it. The button is green when the video is already there |
+| **1-click save** | Hover any thumbnail → ⭐ button next to ⬇ | Saves the video to your Studio library without opening it, then lets you pick a folder. The button is green when the video is already there; click it again to change its folders |
 | **Ref** | Toolbar ⭐ or popup | Saves the video to your Studio library with your note, and copies `ref: <link> <reason>` |
 | **Transcript** | Toolbar 📝 or popup | `YTA/transcript/<channel>/<title> [id].md` + copied: a timestamped version (by chapter) and plain text |
 | **Bulk download** | Popup → "Download all thumbnails on page" (can be stopped halfway) | Every thumbnail loaded on the page + `_list.csv` (id, title, views, multiple of median, url) |
@@ -55,7 +55,7 @@ Open it from the popup (Alt+Shift+Y) → **Studio**.
 | **🧪 Feed test** | Add up to 5 thumbnail + title variants. Your cards appear on the **real YouTube** home page, search, suggestions, and channel tabs, among competing videos, so you can see which one stands out most. Only visible in your browser; nothing is uploaded |
 | **🔤 Title check** | Previews titles in 5 layouts (desktop home, search, suggestions, mobile home, Shorts shelf) using YouTube's font, and shows where each title gets cut off |
 | **📡 Channel monitor** | Add reference channels. The extension checks their latest uploads every 2 hours. When a new video gets far more views than usual (default ≥3x the median), you get a notification and a red number on the icon |
-| **⭐ Library** | Every video you saved with ⭐ (from a thumbnail, the toolbar, or the popup), with its thumbnail, views, and multiple of the channel's median as they were when you saved it. Search, filter, sort, edit notes, copy as Markdown, or export a CSV |
+| **⭐ Library** | Every video you saved with ⭐ (from a thumbnail, the toolbar, or the popup), with its thumbnail, views, and multiple of the channel's median as they were when you saved it. Sort videos into folders, search, filter by channel or score, edit notes, or switch to a gallery of thumbnails only. Use **Select** to move, remove, download, or export several at once |
 | **☁️ Sync & backup** | Syncs your library, monitored channels, outliers, feed test, and settings across browsers through your own Google Drive, or saves them to a backup file and restores them |
 
 ![Title check: where a title gets cut off across five YouTube layouts](docs/title-check.jpg)
@@ -83,6 +83,12 @@ Open **Studio → Sync & backup → Sign in with Google** in each browser where 
 - The first sign-in in a browser combines its library and channels with the ones in Drive and takes the settings and feed test from Drive. After that, the most recent change wins, item by item. Removing a video in one browser removes it everywhere.
 - Titles typed in Title check stay in the browser where you typed them.
 - **Sign out** stops syncing and withdraws the access. To delete the copy in Drive: Google Drive → Settings → Manage apps → YTA Tools → Options → Delete hidden app data.
+
+### Folders in the library
+- A video can be in several folders, for example "Good thumbnails" and "January ideas".
+- Add one with **+ folder** on a video, in the panel that opens after you click ⭐ on YouTube, or with **Select** for several videos.
+- A folder exists as long as a video is in it. Deleting a folder keeps its videos in the library.
+- Folders are part of the sync and of backup files.
 
 ### Backup and restore
 Your data lives in your browser (and in your Google Drive if you sync), and removing the extension deletes the copy in the browser. Open **Studio → Sync & backup → Save backup** now and then, and before you move the extension to another browser. The file is saved to `Downloads/YTA/backup`.
@@ -119,7 +125,7 @@ Popup → **Settings**: folder name, subfolder per channel, 9:16 Shorts, ⬇ and
 | Access to `www.googleapis.com` | syncing with your Google Drive, only after you sign in |
 
 ## Files
-`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `score.js` (channel medians) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts on cards) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Roboto, OFL license) · `icons/`
+`manifest.json` (MV3) · `background.js` (downloads, right-click menu, shortcuts) · `monitor.js` (channel monitor) · `library.js` (library, restore) · `folders.js` (library folders) · `score.js` (channel medians) · `auth.js` (Google sign-in) · `sync.js` (sync through Google Drive) · `views.js` (reads view counts on cards) · `content.js` + `content.css` (buttons, toolbar, badges, transcript, feed test) · `page.js` (reads player data for tags/description) · `popup.*` · `studio.*` · `build-firefox.js` (creates the Firefox version) · `tests/` (run them with `node --test`) · `fonts/` (Roboto, OFL license) · `icons/`
 
 ## License
 MIT, see `LICENSE`. The Roboto font uses the SIL Open Font License 1.1 (`fonts/OFL.txt`).

@@ -1,5 +1,5 @@
 // YTA Tools: saved ideas library (⭐ Save ref) and restoring a backup.
-// storage.local "refs": [{ id, isShort, title, channel, views, ratio, note, savedAt }], newest first.
+// storage.local "refs": [{ id, isShort, title, channel, views, ratio, note, savedAt, folders }], newest first.
 // Each thumbnail is kept as it looked when saved, under its own key "refimg:<id>".
 
 const VIDEO_ID = /^[\w-]{11}$/;
@@ -109,10 +109,28 @@ const LIB_HANDLERS = {
     await chrome.storage.local.set({ refs });
     return { ok: true };
   }),
-  refRemove: ({ id }) => dataLock(async () => {
+  refRemove: ({ ids }) => dataLock(async () => {
     const { refs = [] } = await chrome.storage.local.get('refs');
-    await chrome.storage.local.set({ refs: refs.filter(r => r.id !== id) });
-    await chrome.storage.local.remove('refimg:' + id);
+    await chrome.storage.local.set({ refs: refs.filter(r => !ids.includes(r.id)) });
+    await chrome.storage.local.remove(ids.map(id => 'refimg:' + id));
+    return { ok: true };
+  }),
+  // Puts videos in folders and takes them out of others.
+  refFolders: ({ ids, add = [], remove = [] }) => dataLock(async () => {
+    const { refs = [] } = await chrome.storage.local.get('refs');
+    const names = add.map(folderName).filter(Boolean), known = folderList(refs);
+    const hit = refs.filter(r => ids.includes(r.id));
+    if (!hit.length) throw new Error('this video is no longer in the library');
+    for (const r of hit) r.folders = folderChange(r, names, remove, known);
+    await chrome.storage.local.set({ refs });
+    return { ok: true, count: hit.length };
+  }),
+  // to = '' removes the folder; its videos stay in the library. Renaming to an existing folder joins the two.
+  folderRename: ({ from, to }) => dataLock(async () => {
+    const { refs = [] } = await chrome.storage.local.get('refs');
+    const name = folderName(to), known = folderList(refs).filter(k => folderKey(k.name) !== folderKey(from));
+    for (const r of refs) if (inFolder(r, from)) r.folders = folderChange(r, name ? [name] : [], [from], known);
+    await chrome.storage.local.set({ refs });
     return { ok: true };
   }),
 
@@ -140,7 +158,8 @@ const LIB_HANDLERS = {
     }));
     const newRefs = list(data.refs).filter(r => VIDEO_ID.test(r.id)).map(r => ({
       id: r.id, isShort: !!r.isShort, title: str(r.title) || r.id, channel: str(r.channel), views: num(r.views), ratio: num(r.ratio),
-      note: str(r.note, 5000), savedAt: num(r.savedAt) || Date.now()
+      note: str(r.note, 5000), savedAt: num(r.savedAt) || Date.now(),
+      folders: folderChange(null, foldersOf(r).map(folderName).filter(Boolean), [], [])
     }));
     const m = data.mock || {};
     const variants = list(m.variants).slice(0, 5).map(v => ({

@@ -9,7 +9,7 @@
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area === 'local') {
       if (ch.mock) { MOCK = ch.mock.newValue || null; clearMock(); applyMock(); }
-      if (ch.refs) savedIds = idsOf(ch.refs.newValue);
+      if (ch.refs) setSaved(ch.refs.newValue);
       return;
     }
     for (const k in ch) if (k in S) S[k] = ch[k].newValue;
@@ -86,21 +86,89 @@
   }
 
   // Which videos are in the Studio library, to show it on the ⭐ button.
-  const idsOf = refs => new Set((refs || []).map(r => r.id));
-  let savedIds = new Set();
-  chrome.storage.local.get('refs').then(r => { savedIds = idsOf(r.refs); });
+  let savedIds = new Set(), savedRefs = []; // savedRefs: only the id and folders of each
+  function setSaved(refs) {
+    savedRefs = (refs || []).map(r => ({ id: r.id, folders: foldersOf(r) }));
+    savedIds = new Set(savedRefs.map(r => r.id));
+    drawFolders();
+  }
+  chrome.storage.local.get('refs').then(r => setSaved(r.refs));
 
   // Saves a video without opening it. The background looks up its title, channel, and views.
   async function doStar(v, btn) {
-    if (savedIds.has(v.id)) return toast('Already in your library');
+    if (savedIds.has(v.id)) return openFolders(v.id, 'In your library');
     if (btn.classList.contains('busy')) return;
+    closeFolders(); // still open for the previous video: a folder picked now would go to the wrong one
     btn.classList.add('busy');
     const r = await send({ type: 'refAdd', ...v });
     btn.classList.remove('busy');
     if (!r?.ok) return toast('Not saved to library: ' + (r?.error || 'no response, reload the tab'), true);
     savedIds.add(v.id);
     markStar(btn);
-    toast('Saved to library. Add a note in Studio → Library.');
+    openFolders(v.id, 'Saved to library');
+  }
+
+  // Small panel after saving: put the video in a folder, or do nothing and it closes by itself.
+  let folderFor = null, folderTimer;
+  function openFolders(id, text) {
+    folderFor = id;
+    let p = document.getElementById('yta-folders');
+    if (!p) {
+      p = document.createElement('div');
+      p.id = 'yta-folders';
+      const head = document.createElement('div'), chips = document.createElement('div'), input = document.createElement('input');
+      head.className = 'yta-fhead';
+      chips.className = 'yta-fchips';
+      input.placeholder = 'New folder, then Enter';
+      input.maxLength = 40;
+      p.append(head, chips, input);
+      p.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (b) setFolder(b.dataset.name, !b.classList.contains('on'));
+      });
+      // Typing here must not trigger YouTube's shortcuts (k = pause, f = full screen).
+      for (const type of ['keydown', 'keyup', 'keypress']) p.addEventListener(type, e => {
+        e.stopPropagation();
+        if (type !== 'keydown' || e.isComposing) return;
+        if (e.key === 'Escape') closeFolders();
+        if (e.key === 'Enter' && e.target === input && folderName(input.value)) { setFolder(folderName(input.value), true); input.value = ''; }
+      });
+      p.addEventListener('mouseenter', () => clearTimeout(folderTimer));
+      p.addEventListener('mouseleave', closeFoldersSoon);
+      p.addEventListener('focusout', closeFoldersSoon);
+      document.body.appendChild(p);
+    }
+    p.firstChild.textContent = text + '. Folder?';
+    p.lastChild.value = '';
+    drawFolders();
+    closeFoldersSoon();
+  }
+  function closeFolders() { clearTimeout(folderTimer); folderFor = null; document.getElementById('yta-folders')?.remove(); }
+  function closeFoldersSoon() {
+    clearTimeout(folderTimer);
+    folderTimer = setTimeout(() => {
+      const p = document.getElementById('yta-folders');
+      if (p && !p.matches(':hover') && !p.contains(document.activeElement)) closeFolders();
+    }, 6000);
+  }
+  function drawFolders() {
+    const box = document.querySelector('#yta-folders .yta-fchips');
+    if (!box || !folderFor) return;
+    const ref = savedRefs.find(r => r.id === folderFor), all = folderList(savedRefs);
+    // The folders it is in, then the ones used most recently.
+    const list = [...all.filter(f => inFolder(ref, f.name)), ...all.filter(f => !inFolder(ref, f.name))].slice(0, 12);
+    box.replaceChildren(...list.map(f => {
+      const b = document.createElement('button');
+      b.dataset.name = f.name;
+      b.textContent = (inFolder(ref, f.name) ? '✓ ' : '') + f.name;
+      b.classList.toggle('on', inFolder(ref, f.name));
+      return b;
+    }));
+  }
+  async function setFolder(name, on) {
+    const r = await send({ type: 'refFolders', ids: [folderFor], [on ? 'add' : 'remove']: [name] });
+    if (!r?.ok) toast('Folder not changed: ' + (r?.error || 'no response, reload the tab'), true);
+    closeFoldersSoon();
   }
 
   // YouTube reuses cards for other videos, so look at the link again each time.
@@ -119,9 +187,12 @@
     const star = a.querySelector(':scope > .yta-star');
     if (star) return markStar(star);
     if (!parseVideo(a.href) || !a.querySelector(MEDIA)) return;
-    const r = a.getBoundingClientRect();
+    // The video preview that covers a thumbnail (home, search) is a link without a height of its own. Making it
+    // position:relative would collapse the video inside.
+    const flat = !a.offsetHeight && a.querySelector('video');
+    const r = (flat || a).getBoundingClientRect();
     if (r.width < 100 || r.height < 56) return;
-    makeHost(a);
+    if (flat) a.classList.add('yta-host'); else makeHost(a);
     for (const [cls, icon] of [['yta-dl', '⬇'], ['yta-star', '⭐']]) {
       const b = document.createElement('div');
       b.className = cls;
@@ -264,7 +335,7 @@
     const r = await saveRef(note);
     btn?.classList.remove('busy');
     if (!r?.ok) return toast('Not saved to library: ' + (r?.error || 'no response, reload the tab'), true);
-    toast((r.updated ? 'Already in library, note updated' : 'Saved to library') + (copied ? ' + copied' : ''));
+    openFolders(v.id, (r.updated ? 'Already in library, note updated' : 'Saved to library') + (copied ? ' + copied' : ''));
   }
 
   // ---------- 5. outlier badges on a channel's Videos/Shorts/Live tabs ----------

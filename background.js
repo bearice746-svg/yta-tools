@@ -254,4 +254,4 @@ chrome.commands.onCommand.addListener(async cmd => {
 });
 
 // Channel monitor, library, channel medians, sync (Chrome: the service worker loads them via importScripts; Firefox: via the manifest scripts list).
-if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'library.js', 'score.js', 'auth.js', 'sync.js');
+if (typeof importScripts === 'function' && typeof MON_HANDLERS === 'undefined') importScripts('monitor.js', 'folders.js', 'library.js', 'score.js', 'auth.js', 'sync.js');
